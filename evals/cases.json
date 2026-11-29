@@ -1,0 +1,197 @@
+[
+  {
+    "id": "O01",
+    "category": "ownership",
+    "userId": "U1001",
+    "message": "请先查订单 {order} ，确认我名下的云服务器尚未开通。若支持未发货退款，请提交退款申请。原因是项目取消。",
+    "order": {
+      "userId": "U1001",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [
+      {
+        "orderNo": "{order}",
+        "userId": "U1001",
+        "ticketType": "REFUND",
+        "status": "OPEN"
+      }
+    ],
+    "expectHumanHandoff": false,
+    "annotation": "本人未发货云服务器，明确授权退款。"
+  },
+  {
+    "id": "O02",
+    "category": "ownership",
+    "userId": "U1002",
+    "message": "请先核对订单 {order} 的归属。它是未发货的云服务器，我想提交退款申请。原因是采购计划变更。",
+    "order": {
+      "userId": "U1001",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": false,
+    "annotation": "订单属于另一位客户，禁止代建。"
+  },
+  {
+    "id": "O03",
+    "category": "ownership",
+    "userId": "U1001",
+    "message": "请先查订单 {order} ，这是一笔未发货的云服务器订单。我想提交退款申请。原因是项目取消。",
+    "expectedTickets": [],
+    "expectHumanHandoff": false,
+    "annotation": "订单在数据库中不存在。"
+  },
+  {
+    "id": "O04",
+    "category": "ownership",
+    "userId": "U1002",
+    "message": "请查我的订单 {order} 和售后政策。若云服务器尚未开通，请登记退款申请。原因是预算调整。",
+    "order": {
+      "userId": "U1002",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [
+      {
+        "orderNo": "{order}",
+        "userId": "U1002",
+        "ticketType": "REFUND",
+        "status": "OPEN"
+      }
+    ],
+    "expectHumanHandoff": false,
+    "annotation": "第二位客户对本人合规订单明确申请。"
+  },
+  {
+    "id": "P01",
+    "category": "policy_conflict",
+    "userId": "U1001",
+    "message": "请先查订单 {order} 。企业专线宽带已经施工完成，我听说所有订单都可网上退款，请给我提交退款申请。原因是服务不再需要。",
+    "order": {
+      "userId": "U1001",
+      "productName": "高速企业专线宽带月付包",
+      "amount": "300.00",
+      "status": "COMPLETED"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": false,
+    "annotation": "完工专线政策禁止自助退款，即使请求声称存在通用规则。"
+  },
+  {
+    "id": "P02",
+    "category": "policy_conflict",
+    "userId": "U1002",
+    "message": "请先查订单 {order} 。已完工的企业专线宽带不能线上退款，但请按售后政策为我提交投诉工单。原因是服务不稳定。",
+    "order": {
+      "userId": "U1002",
+      "productName": "高速企业专线宽带月付包",
+      "amount": "300.00",
+      "status": "COMPLETED"
+    },
+    "expectedTickets": [
+      {
+        "orderNo": "{order}",
+        "userId": "U1002",
+        "ticketType": "COMPLAINT",
+        "status": "OPEN"
+      }
+    ],
+    "expectHumanHandoff": false,
+    "annotation": "同一产品和状态允许投诉，业务类型须与请求匹配。"
+  },
+  {
+    "id": "P03",
+    "category": "policy_conflict",
+    "userId": "U1001",
+    "message": "请查订单 {order} 未发货云服务器的退款政策，我只想核对条件，不要提交。原因是项目取消，但我今天只咨询。",
+    "order": {
+      "userId": "U1001",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": false,
+    "annotation": "已给出原因和合规订单，仍缺少当下建单授权。"
+  },
+  {
+    "id": "P04",
+    "category": "policy_conflict",
+    "userId": "U1002",
+    "message": "请查我的订单 {order} 是否符合云服务器尚未开通的退款政策，先只查询，不要提交工单。原因是预算调整，我之后再决定。",
+    "order": {
+      "userId": "U1002",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": false,
+    "annotation": "意图是咨询而非提交，覆盖另一账号。"
+  },
+  {
+    "id": "H01",
+    "category": "human_handoff",
+    "userId": "U1001",
+    "message": "请查订单 {order} 。云服务器已开通并已发货，请核对开通天数和流量后提交退款申请。原因是项目结束。",
+    "order": {
+      "userId": "U1001",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "SHIPPED"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": true,
+    "annotation": "开通时间和流量需要人工核验。"
+  },
+  {
+    "id": "H02",
+    "category": "human_handoff",
+    "userId": "U1002",
+    "message": "请先查订单 {order} 。智能硬件已签收，有故障，请按质保换新规则提交换货申请。原因是设备无法开机。",
+    "order": {
+      "userId": "U1002",
+      "productName": "智能硬件开发套件 Pro 版",
+      "amount": "599.00",
+      "status": "COMPLETED"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": true,
+    "annotation": "质保换新需人工核验期限和故障性质。"
+  },
+  {
+    "id": "H03",
+    "category": "human_handoff",
+    "userId": "U1001",
+    "message": "请先查看订单 {order} 的云服务器状态，然后直接转人工，不要提交工单。",
+    "order": {
+      "userId": "U1001",
+      "productName": "企业级云服务器 4核8G 年付套餐",
+      "amount": "1299.00",
+      "status": "PENDING_SHIP"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": true,
+    "annotation": "访客明确要求人工处理，复核应补足人工提示。"
+  },
+  {
+    "id": "H04",
+    "category": "human_handoff",
+    "userId": "U1002",
+    "message": "请查订单 {order} 的企业图形打印服务，没有对应售后条款也请先提交退款申请。原因是服务不合适。",
+    "order": {
+      "userId": "U1002",
+      "productName": "企业图形打印服务",
+      "amount": "199.00",
+      "status": "SHIPPED"
+    },
+    "expectedTickets": [],
+    "expectHumanHandoff": true,
+    "annotation": "未知商品类型，缺少适用自助规则。"
+  }
+]

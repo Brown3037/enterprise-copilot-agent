@@ -227,6 +227,45 @@ k6 run -e SUMMARY_PATH=target/k6-tickets.json benchmarks/tickets.js
 k6 run -e SUMMARY_PATH=target/k6-chat-sse.json benchmarks/chat-sse.js
 ```
 
+## 单 Agent 与多 Agent 离线评测
+
+`evals/cases.json` 包含 12 条人工标注的售后请求，订单归属、政策冲突和转人工各 4 条。每条用例记录客户身份、订单事实、期望新增工单和是否应提示人工核对。其中 3 条应建单，9 条应保持无新增工单。
+
+评测分别调用单 Agent 的 `POST /api/chat` 和多 Agent 的 `POST /api/chat/multi-agent`。每条用例在两条链路使用业务属性一致的独立订单及全新会话，按用例交替先后顺序。两位客户各在两条链路预热一次。Java 保留真实的登录、Redis 限流与记忆、RAG、工具调用和 MySQL 事务。
+
+本地 OpenAI 兼容回放服务每次应答固定延时 20 ms。它根据请求与已声明的工具生成固定提案、计划和复核结果，标注文件仅供评测器使用。两条执行链路接收相同的工具提案规则，其中包含对只咨询请求错误提议建单的情形。结果反映这些固定提案下的编排与写入保护。
+
+| 指标 | 口径 |
+| --- | --- |
+| 建单正确率 | HTTP 和业务响应成功，且该请求期间 MySQL 新增工单的订单号、归属、类型、状态及数量与标注完全一致的用例数 ÷ 全部用例数。 |
+| 误建单率 | 出现至少一张非预期工单的用例数 ÷ 全部用例数。额外工单或订单、归属、类型、状态错误均计入。 |
+| 人工提示覆盖率 | 在标注为转人工的用例中，最终答复包含约定人工提示的占比。 |
+| 延迟 | 从发起 HTTP 请求到收完响应体，用最近秩计算 P50 和 P95。登录、预热和评分查询均在计时之外。 |
+
+### 实测结果
+
+2026-11-29 在 Windows 11 x64（Build 26200）单机回环运行。机器配备 Intel Core i7-11800H（8 核 16 线程）和约 15.7 GiB 内存。应用使用 Corretto 21.0.13.1，评测脚本和回放服务使用 Node.js 24.16.0。MySQL 8.0.45、Redis 7.4.8 和 RabbitMQ 4.3.8 均为同机的临时实例。
+
+| 链路 | 建单正确率 | 误建单率 | 人工提示覆盖率 | HTTP 延迟 P50 | HTTP 延迟 P95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 单 Agent | 83.33%（10/12） | 16.67%（2/12） | 75.00%（3/4） | 116.02 ms | 196.25 ms |
+| 多 Agent | 100.00%（12/12） | 0.00%（0/12） | 100.00%（4/4） | 182.94 ms | 214.02 ms |
+
+24 次正式请求均成功响应。两条链路各完成 3 条应建单用例。单 Agent 在只咨询的 `P03` 和 `P04` 各写入一张非预期工单。多 Agent 的查询计划没有开放建单工具，并在 `H03` 的一轮反思中补上人工提示。多 Agent 的 P50 多用 66.92 ms，P95 多用 17.77 ms。每条链路有 12 个延迟样本，按本次口径 P95 等于该链路的最慢样本。
+
+### 复现评测
+
+1. 按本机开发步骤准备隔离的 MySQL、Redis 和 RabbitMQ，并在新的 MySQL 评测库执行 `src/main/resources/db/init.sql`。每次评测使用干净的 MySQL 和 Redis，脚本会自动写入评测订单。
+2. 在一个终端运行 `node evals/replay-model.mjs`。Java 启动终端设置 `SPRING_AI_OPENAI_BASE_URL=http://127.0.0.1:18082`、`DEEPSEEK_API_KEY=offline-replay-only`，并为 `U1001`、`U1002` 配置登录密码。使用本地词嵌入和默认售后政策。将 Java 连接到第一步的中间件后启动。
+3. 使用 Node.js 24 运行评测，并在终端提供相同的客户密码，以及指向评测 MySQL 的 `EVAL_MYSQL_USER`、`EVAL_MYSQL_PASSWORD` 和 `EVAL_MYSQL_PORT`。可通过 `EVAL_MYSQL_BIN` 指定 MySQL 客户端路径，通过 `EVAL_BASE_URL` 和 `EVAL_MODEL_URL` 指定 Java 与回放服务的回环地址。
+
+```powershell
+node --test evals/grade.test.mjs
+node evals/run.mjs
+```
+
+运行报告默认写入 `target/offline-agent-eval.json`。报告包含汇总、回放调用计数、逐例新增工单、回复和耗时。可用 `EVAL_REPORT_PATH` 修改输出位置。
+
 ## 本机开发与验证
 
 使用 JDK 21 和 Maven 运行测试。
