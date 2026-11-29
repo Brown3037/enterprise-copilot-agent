@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
@@ -32,7 +33,8 @@ public class GlobalExceptionHandler {
         return jsonError(HttpStatus.BAD_REQUEST, "请求体必须为有效 JSON");
     }
 
-    @ExceptionHandler({HandlerMethodValidationException.class, MissingServletRequestParameterException.class})
+    @ExceptionHandler({HandlerMethodValidationException.class, MissingServletRequestParameterException.class,
+            MethodArgumentTypeMismatchException.class})
     public ResponseEntity<Result<Void>> handleInvalidParameters() {
         return jsonError(HttpStatus.BAD_REQUEST, "请求参数缺失或格式无效");
     }

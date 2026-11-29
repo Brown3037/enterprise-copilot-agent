@@ -1,0 +1,318 @@
+package com.enterprise.copilot.service;
+
+import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
+import com.enterprise.copilot.config.MyBatisPlusConfig;
+import com.enterprise.copilot.mapper.ServiceTicketMapper;
+import com.enterprise.copilot.notification.TicketNotificationOutbox;
+import com.enterprise.copilot.notification.TicketNotificationRabbitConfig;
+import com.enterprise.copilot.notification.TicketNotificationService;
+import com.enterprise.copilot.notification.TicketReviewedEvent;
+import com.enterprise.copilot.service.TicketReviewService.Decision;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mybatis.spring.annotation.MapperScan;
+import org.springframework.amqp.core.AmqpAdmin;
+import org.springframework.amqp.core.BindingBuilder;
+import org.springframework.amqp.core.DirectExchange;
+import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.core.MessageProperties;
+import org.springframework.amqp.core.Queue;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
+import org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration;
+import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
+import org.springframework.boot.autoconfigure.jdbc.JdbcTemplateAutoConfiguration;
+import org.springframework.boot.autoconfigure.sql.init.SqlInitializationAutoConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
+import org.testcontainers.containers.MySQLContainer;
+import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+
+@Testcontainers
+@SpringBootTest(classes = TicketNotificationWorkflowIT.Config.class, webEnvironment = SpringBootTest.WebEnvironment.NONE,
+        properties = "copilot.notifications.poll-interval-ms=3600000")
+class TicketNotificationWorkflowIT {
+
+    private static final String USER = "U1001";
+    private static final String REVIEWER = "S1001";
+    private static final String REASON = "Policy review completed";
+    private static final Duration AWAIT_TIMEOUT = Duration.ofSeconds(15);
+
+    @Container
+    private static final MySQLContainer<?> MYSQL = new MySQLContainer<>("mysql:8.0.45")
+            .withDatabaseName("enterprise_copilot")
+            .withInitScript("db/init.sql");
+
+    @Container
+    private static final RabbitMQContainer RABBIT = new RabbitMQContainer("rabbitmq:4.3.8-alpine")
+            .withAdminUser("copilot-test")
+            .withAdminPassword("copilot-test-password");
+
+    @DynamicPropertySource
+    static void configureEndpoints(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", MYSQL::getJdbcUrl);
+        registry.add("spring.datasource.username", MYSQL::getUsername);
+        registry.add("spring.datasource.password", MYSQL::getPassword);
+        registry.add("spring.rabbitmq.host", RABBIT::getHost);
+        registry.add("spring.rabbitmq.port", RABBIT::getAmqpPort);
+        registry.add("spring.rabbitmq.username", RABBIT::getAdminUsername);
+        registry.add("spring.rabbitmq.password", RABBIT::getAdminPassword);
+    }
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private TicketReviewService reviews;
+
+    @Autowired
+    private TicketNotificationOutbox outbox;
+
+    @Autowired
+    private RabbitTemplate rabbit;
+
+    @Autowired
+    private AmqpAdmin rabbitAdmin;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoSpyBean
+    private TicketNotificationService notifications;
+
+    @ParameterizedTest
+    @EnumSource(Decision.class)
+    void commitsTheReviewAndOutboxAndDeliversTheFinalStatus(Decision decision) throws Exception {
+        String ticketNo = createOpenTicket();
+
+        var result = reviews.review(ticketNo, REVIEWER, decision, REASON);
+
+        assertThat(result.ticketNo()).isEqualTo(ticketNo);
+        assertThat(result.status()).isEqualTo(decision.name());
+        assertThat(result.reviewerId()).isEqualTo(REVIEWER);
+        assertThat(result.reviewedAt()).isNotNull();
+        assertThat(ticketStatus(ticketNo)).isEqualTo(decision.name());
+        assertThat(jdbc.queryForObject("SELECT reason FROM ticket_review WHERE ticket_no = ?", String.class, ticketNo))
+                .isEqualTo(REASON);
+        String payload = jdbc.queryForObject(
+                "SELECT payload FROM ticket_notification_outbox WHERE ticket_no = ? AND published_at IS NULL",
+                String.class, ticketNo);
+        var event = json.readValue(payload, TicketReviewedEvent.class);
+        assertThat(event).isEqualTo(new TicketReviewedEvent(event.eventId(), ticketNo, USER, decision.name(), REASON));
+        assertThat(inboxCount(event.eventId())).isZero();
+
+        Decision competingDecision = decision == Decision.APPROVED ? Decision.REJECTED : Decision.APPROVED;
+        assertThatThrownBy(() -> reviews.review(ticketNo, "S1002", competingDecision, "Another decision"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        failure -> assertThat(failure.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+        assertThat(outboxCount(ticketNo)).isEqualTo(1L);
+
+        assertThat(outbox.publishNext()).isTrue();
+        await().atMost(AWAIT_TIMEOUT).untilAsserted(() ->
+                assertThat(inboxCount(event.eventId())).isEqualTo(1L));
+
+        assertThat(jdbc.queryForObject("SELECT published_at FROM ticket_notification_outbox WHERE event_id = ?",
+                java.sql.Timestamp.class, event.eventId())).isNotNull();
+        assertThat(jdbc.queryForMap("""
+                SELECT recipient_user_id, ticket_no, status, reason FROM service_notification WHERE event_id = ?
+                """, event.eventId())).containsEntry("recipient_user_id", USER).containsEntry("ticket_no", ticketNo)
+                .containsEntry("status", decision.name()).containsEntry("reason", REASON);
+        assertThat(notifications.listForUser("U1002", 20)).isEmpty();
+    }
+
+    @Test
+    void rollbackLeavesTheTicketOpenAndRemovesBothReviewAndOutbox() {
+        String ticketNo = createOpenTicket();
+        var transaction = new TransactionTemplate(transactionManager);
+
+        transaction.executeWithoutResult(status -> {
+            reviews.review(ticketNo, REVIEWER, Decision.APPROVED, REASON);
+            assertThat(ticketStatus(ticketNo)).isEqualTo("APPROVED");
+            assertThat(outboxCount(ticketNo)).isEqualTo(1L);
+            status.setRollbackOnly();
+        });
+
+        assertThat(ticketStatus(ticketNo)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM ticket_review WHERE ticket_no = ?", Long.class, ticketNo))
+                .isZero();
+        assertThat(outboxCount(ticketNo)).isZero();
+    }
+
+    @Test
+    void unroutablePublicationStaysInTheOutboxAndIsRetriedWhenRoutingReturns() {
+        String ticketNo = createOpenTicket();
+        reviews.review(ticketNo, REVIEWER, Decision.APPROVED, REASON);
+        String eventId = jdbc.queryForObject("SELECT event_id FROM ticket_notification_outbox WHERE ticket_no = ?",
+                String.class, ticketNo);
+        var binding = BindingBuilder.bind(new Queue(TicketNotificationRabbitConfig.QUEUE))
+                .to(new DirectExchange(TicketNotificationRabbitConfig.EXCHANGE))
+                .with(TicketNotificationRabbitConfig.ROUTING_KEY);
+        rabbitAdmin.removeBinding(binding);
+        try {
+            assertThat(outbox.publishNext()).isTrue();
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM ticket_notification_outbox
+                    WHERE event_id = ? AND published_at IS NULL AND publish_attempts = 1
+                      AND next_attempt_at > created_at
+                    """, Long.class, eventId)).isEqualTo(1L);
+            assertThat(inboxCount(eventId)).isZero();
+        } finally {
+            rabbitAdmin.declareBinding(binding);
+        }
+
+        jdbc.update("UPDATE ticket_notification_outbox SET next_attempt_at = CURRENT_TIMESTAMP(6) WHERE event_id = ?",
+                eventId);
+        assertThat(outbox.publishNext()).isTrue();
+        await().atMost(AWAIT_TIMEOUT).untilAsserted(() -> assertThat(inboxCount(eventId)).isEqualTo(1L));
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ticket_notification_outbox
+                WHERE event_id = ? AND published_at IS NOT NULL AND publish_attempts = 2
+                """, Long.class, eventId)).isEqualTo(1L);
+    }
+
+    @Test
+    void twoBrokerDeliveriesOfTheSameEventCreateExactlyOneNotification() throws Exception {
+        var event = newEvent();
+        var deliveriesCompleted = new CountDownLatch(2);
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            deliveriesCompleted.countDown();
+            return null;
+        }).when(notifications).store(event);
+
+        send(event);
+        send(event);
+
+        assertThat(deliveriesCompleted.await(AWAIT_TIMEOUT.toSeconds(), SECONDS)).isTrue();
+        verify(notifications, times(2)).store(event);
+        assertThat(inboxCount(event.eventId())).isEqualTo(1L);
+    }
+
+    @Test
+    void aTransientConsumerFailureIsRetriedAndCanCreateTheNotification() throws Exception {
+        var event = newEvent();
+        var attempts = new AtomicInteger();
+        doAnswer(invocation -> {
+            if (attempts.incrementAndGet() == 1) {
+                throw new IllegalStateException("Temporary inbox write failure");
+            }
+            return invocation.callRealMethod();
+        }).when(notifications).store(event);
+
+        send(event);
+
+        await().atMost(AWAIT_TIMEOUT).untilAsserted(() ->
+                assertThat(inboxCount(event.eventId())).isEqualTo(1L));
+        assertThat(attempts.get()).isEqualTo(2);
+        verify(notifications, times(2)).store(event);
+    }
+
+    @Test
+    void permanentConsumerFailureReachesTheBrokerDeadLetterQueueAfterThreeAttempts() throws Exception {
+        var event = newEvent();
+        doThrow(new IllegalStateException("Inbox write permanently failed")).when(notifications).store(event);
+
+        send(event);
+
+        var deadLetter = rabbit.receive(TicketNotificationRabbitConfig.DEAD_LETTER_QUEUE, AWAIT_TIMEOUT.toMillis());
+        assertThat(deadLetter).isNotNull();
+        assertThat(json.readValue(deadLetter.getBody(), TicketReviewedEvent.class)).isEqualTo(event);
+        assertThat(deadLetter.getMessageProperties().getXDeathHeader()).singleElement().satisfies(death -> {
+            assertThat(String.valueOf(death.get("queue"))).isEqualTo(TicketNotificationRabbitConfig.QUEUE);
+            assertThat(String.valueOf(death.get("reason"))).isEqualTo("rejected");
+        });
+        verify(notifications, times(3)).store(event);
+        assertThat(inboxCount(event.eventId())).isZero();
+    }
+
+    private String createOpenTicket() {
+        String ticketNo = newTicketNumber();
+        jdbc.update("""
+                INSERT INTO service_ticket (ticket_no, order_no, user_id, ticket_type, reason)
+                VALUES (?, 'ORD-2026001', ?, 'REFUND', 'Original request')
+                """, ticketNo, USER);
+        return ticketNo;
+    }
+
+    private String ticketStatus(String ticketNo) {
+        return jdbc.queryForObject("SELECT status FROM service_ticket WHERE ticket_no = ?", String.class, ticketNo);
+    }
+
+    private long outboxCount(String ticketNo) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM ticket_notification_outbox WHERE ticket_no = ?",
+                Long.class, ticketNo);
+    }
+
+    private long inboxCount(String eventId) {
+        return jdbc.queryForObject("SELECT COUNT(*) FROM service_notification WHERE event_id = ?", Long.class, eventId);
+    }
+
+    private static TicketReviewedEvent newEvent() {
+        return new TicketReviewedEvent(UUID.randomUUID().toString(), newTicketNumber(), USER, "APPROVED", REASON);
+    }
+
+    private static String newTicketNumber() {
+        return "TKT-IT-" + UUID.randomUUID().toString().substring(0, 18);
+    }
+
+    private void send(TicketReviewedEvent event) throws Exception {
+        var request = MessageBuilder.withBody(json.writeValueAsBytes(event))
+                .setContentType(MessageProperties.CONTENT_TYPE_JSON)
+                .setMessageId(event.eventId())
+                .setDeliveryMode(MessageDeliveryMode.PERSISTENT)
+                .build();
+        var confirmation = new CorrelationData();
+        rabbit.send(TicketNotificationRabbitConfig.EXCHANGE, TicketNotificationRabbitConfig.ROUTING_KEY,
+                request, confirmation);
+        assertThat(confirmation.getFuture().get(5, SECONDS).isAck()).isTrue();
+        assertThat(confirmation.getReturned()).isNull();
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    @MapperScan(basePackageClasses = ServiceTicketMapper.class)
+    @ComponentScan(basePackageClasses = TicketNotificationOutbox.class)
+    @Import({MyBatisPlusConfig.class, TicketReviewService.class})
+    @ImportAutoConfiguration({DataSourceAutoConfiguration.class, DataSourceTransactionManagerAutoConfiguration.class,
+            JdbcTemplateAutoConfiguration.class, SqlInitializationAutoConfiguration.class, JacksonAutoConfiguration.class,
+            MybatisPlusAutoConfiguration.class, RabbitAutoConfiguration.class})
+    static class Config {
+    }
+}

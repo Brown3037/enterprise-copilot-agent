@@ -33,6 +33,21 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:4.3.8-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-copilot}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-copilot-dev-rabbit-password}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_running"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+      start_period: 30s
+
   app:
     build: .
     depends_on:
@@ -40,11 +55,16 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
       SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/enterprise_copilot?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=Asia/Shanghai&sslMode=DISABLED&allowPublicKeyRetrieval=true"
       MYSQL_USER: ${MYSQL_USER:-copilot}
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:-copilot-dev-password}
       SPRING_DATA_REDIS_HOST: redis
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER:-copilot}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-copilot-dev-rabbit-password}
       COPILOT_CUSTOMER_1001_PASSWORD: ${COPILOT_CUSTOMER_1001_PASSWORD:-}
       COPILOT_CUSTOMER_1002_PASSWORD: ${COPILOT_CUSTOMER_1002_PASSWORD:-}
       COPILOT_SUPPORT_PASSWORD: ${COPILOT_SUPPORT_PASSWORD:-}
@@ -65,4 +85,5 @@ services:
 volumes:
   mysql_data:
   redis_data:
+  rabbitmq_data:
   knowledge_cache:
