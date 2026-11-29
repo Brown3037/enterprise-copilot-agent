@@ -20,8 +20,8 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Run offline evaluation grading tests
-        run: node --test evals/grade.test.mjs
+      - name: Run evaluation scoring and simulated token usage tests
+        run: node --test evals/grade.test.mjs evals/run-real.test.mjs evals/deepseek-meter.test.mjs
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
