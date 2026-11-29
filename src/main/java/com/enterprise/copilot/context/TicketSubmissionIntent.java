@@ -1,6 +1,5 @@
 package com.enterprise.copilot.context;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -13,8 +12,6 @@ record TicketSubmissionIntent(List<Grant> grants) {
     private static final String ORDER_NUMBER = "(?<![A-Z0-9-])ORD-[A-Z0-9][A-Z0-9-]{0,27}(?![A-Z0-9-])";
     private static final String ORDER = "(?:(?:我(?:的|名下的))?订单\\s*+)?" + ORDER_NUMBER;
     private static final Pattern ORDER_PATTERN = Pattern.compile(ORDER_NUMBER, Pattern.CASE_INSENSITIVE);
-    private static final Pattern QUOTE = Pattern.compile("“[^”]*”|「[^」]*」|『[^』]*』|\"[^\"]*\"|`[^`]*`");
-    private static final Pattern CLAUSE_SEPARATOR = Pattern.compile("[,。;!\\r\\n]+");
     private static final Pattern READ_ONLY = Pattern.compile(
             "只(?:想|是|需|需要)?\\s*(?:先\\s*)?(?:咨询|查询|了解|核对|看看|查看|问)"
             + "|(?:不要|不用|不必|不想|不需要|不打算|暂不|先不|别|无需|不)"
@@ -41,12 +38,15 @@ record TicketSubmissionIntent(List<Grant> grants) {
         if (message == null) {
             return new TicketSubmissionIntent(List.of());
         }
-        String content = QUOTE.matcher(Normalizer.normalize(message, Normalizer.Form.NFKC)).replaceAll("…");
+        return fromNormalized(ChatIntentText.normalize(message));
+    }
+
+    static TicketSubmissionIntent fromNormalized(String content) {
         if (READ_ONLY.matcher(content).find()) {
             return new TicketSubmissionIntent(List.of());
         }
 
-        List<String> clauses = CLAUSE_SEPARATOR.splitAsStream(content).map(String::strip)
+        List<String> clauses = ChatIntentText.clauses(content)
                 .takeWhile(clause -> !REASON.matcher(clause).matches()).toList();
         Set<String> mentionedOrders = orderNumbers(String.join(" ", clauses));
         List<Grant> grants = new ArrayList<>();

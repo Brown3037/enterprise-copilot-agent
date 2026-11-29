@@ -48,6 +48,16 @@ class CustomerServiceToolsTest {
         verify(tickets).createTicket("U1001", ORDER, "REFUND", "项目取消");
     }
 
+    @Test
+    void humanHandoffBlocksTicketSubmissionEvenIfTheModelCallsTheTool() {
+        String message = "请为订单 ORD-2026001 提交退款申请。然后直接转人工。原因是项目取消。";
+
+        String reply = tools.createAfterSalesTicket(ORDER, "REFUND", "项目取消", context("U1001", message));
+
+        assertThat(reply).contains("创建工单失败");
+        verifyNoInteractions(tickets);
+    }
+
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"ORD-2026002,REFUND", "ORD-2026001,COMPLAINT"})
     void explicitRequestCannotAuthorizeOtherOrdersOrTypes(String orderNo, String ticketType) {

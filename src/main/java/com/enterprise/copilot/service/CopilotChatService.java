@@ -23,6 +23,9 @@ import static org.springframework.ai.chat.client.advisor.AbstractChatMemoryAdvis
 @RequiredArgsConstructor
 public class CopilotChatService {
 
+    private static final String HANDOFF_GUIDANCE =
+            "请通过企业现有的客服渠道联系人工客服，提供订单号和问题描述，以便客服核对。本次未创建工单。";
+
     private final ChatClient chatClient;
     private final KnowledgeBaseService knowledgeBaseService;
     private final ChatRequestSupport requests;
@@ -33,8 +36,13 @@ public class CopilotChatService {
         String reply = null;
         RuntimeException failure = null;
         try {
-            requests.check(request);
-            reply = generateReply(request, trace);
+            if (trace.isHumanHandoffRequested()) {
+                requests.checkInput(request);
+                reply = HANDOFF_GUIDANCE;
+            } else {
+                requests.check(request);
+                reply = generateReply(request, trace);
+            }
             return reply;
         } catch (RuntimeException error) {
             failure = error;
@@ -57,6 +65,10 @@ public class CopilotChatService {
         return Flux.usingWhen(
                 Mono.fromSupplier(() -> new StreamAudit(request)),
                 audit -> Flux.defer(() -> {
+                            if (audit.trace.isHumanHandoffRequested()) {
+                                requests.checkInput(request);
+                                return Flux.just(HANDOFF_GUIDANCE);
+                            }
                             requests.check(request);
                             var prompt = preparePrompt(request, audit.trace);
                             return prompt.isPresent() ? prompt.get().stream().content()
