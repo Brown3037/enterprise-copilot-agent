@@ -22,6 +22,8 @@ import com.enterprise.copilot.service.LangGraphBridgeService;
 import com.enterprise.copilot.service.TicketReviewService;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
@@ -71,7 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ContextConfiguration(classes = {SpringSecurityConfig.class, AuthController.class, ChatController.class,
         HealthController.class, KnowledgeController.class, MetricsController.class, InternalBizController.class,
         NotificationController.class, TicketReviewController.class,
-        LangGraphInternalAuth.class, GlobalExceptionHandler.class})
+        LangGraphInternalAuth.class, GlobalExceptionHandler.class, SimpleMeterRegistry.class})
 class RbacSecurityTest {
 
     private static final String RELOAD_TOKEN_HEADER = "X-Knowledge-Reload-Token";
@@ -89,6 +91,8 @@ class RbacSecurityTest {
     private MockMvc mvc;
     @Autowired
     private ObjectMapper json;
+    @Autowired
+    private MeterRegistry meters;
     @MockitoBean
     private CopilotChatService chat;
     @MockitoBean
@@ -123,6 +127,18 @@ class RbacSecurityTest {
         mvc.perform(post("/api/chat").with(csrf()).contentType(MediaType.APPLICATION_JSON).content(CHAT))
                 .andExpect(status().isUnauthorized());
         verifyNoInteractions(chat, audit);
+    }
+
+    @Test
+    void actuatorMetricsRejectAnonymousAndCustomerRequestsAndOtherEndpointsStayClosed() throws Exception {
+        var customer = login("U1001", "customer-one-test", "CUSTOMER");
+        var support = login("S1001", "support-test", "SUPPORT");
+
+        mvc.perform(get("/actuator/metrics")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/metrics/http.server.requests").session(customer.session()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/prometheus").session(customer.session())).andExpect(status().isForbidden());
+        mvc.perform(get("/actuator/env").session(support.session())).andExpect(status().isForbidden());
     }
 
     @Test
@@ -293,6 +309,20 @@ class RbacSecurityTest {
                 .andExpect(jsonPath("$.data.redisStatus").value("OK"))
                 .andExpect(jsonPath("$.data.sampleOrders").doesNotExist())
                 .andExpect(jsonPath("$.data.mysqlOrderCount").doesNotExist());
+    }
+
+    @Test
+    void ticketMetricRecordsBusinessRejectionsEvenWhenTheHttpRequestSucceeds() throws Exception {
+        var rejected = meters.timer("copilot.ticket.create", "outcome", "rejected");
+        long before = rejected.count();
+        when(tickets.createWorkflowTicket("U1001", "ORD-2026001", "REFUND", "Cancelled"))
+                .thenReturn(new AfterSalesTicketService.TicketResult(
+                        AfterSalesTicketService.TicketStatus.REJECTED, null, "Rejected by policy"));
+
+        mvc.perform(post("/api/internal/tickets").header(HttpHeaders.AUTHORIZATION, "Bearer workflow-test")
+                        .contentType(MediaType.APPLICATION_JSON).content(INTERNAL_TICKET))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("REJECTED"));
+        assertThat(rejected.count()).isEqualTo(before + 1);
     }
 
     @Test

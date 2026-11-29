@@ -8,6 +8,8 @@ import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.service.CopilotChatService;
 import com.enterprise.copilot.service.LangGraphBridgeService;
 import com.enterprise.copilot.service.LangGraphBridgeService.WorkflowResponse;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -24,16 +26,20 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
 import java.security.Principal;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @RestController
 @RequestMapping("/api/chat")
 @RequiredArgsConstructor
 public class ChatController {
 
+    static final String SSE_FIRST_PAYLOAD = "copilot.chat.sse.first.payload";
+
     private final CopilotChatService copilotChatService;
     private final RedisChatMemory memory;
     private final MultiAgentOrchestratorService multiAgentOrchestratorService;
     private final LangGraphBridgeService langGraphBridgeService;
+    private final MeterRegistry meters;
 
     @PostMapping
     public Result<String> chat(@Valid @RequestBody ChatRequest request, Principal principal) {
@@ -52,8 +58,16 @@ public class ChatController {
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<String> streamChat(@Valid @RequestBody ChatRequest request, Principal principal) {
+        var sample = Timer.start(meters);
+        var firstPayloadRecorded = new AtomicBoolean();
         // MVC writes `data:` directly. Pad each line so SSE parsing preserves model whitespace.
         return copilotChatService.chatStream(withAuthenticatedUser(request, principal))
+                .doOnNext(chunk -> {
+                    if (!firstPayloadRecorded.get() && !chunk.isBlank()
+                            && firstPayloadRecorded.compareAndSet(false, true)) {
+                        sample.stop(meters.timer(SSE_FIRST_PAYLOAD));
+                    }
+                })
                 .map(chunk -> " " + chunk.replace("\n", "\n "));
     }
 

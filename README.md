@@ -39,6 +39,7 @@ flowchart LR
     Inbox --> DB
     API --> DB
     DB --> Metrics["实时指标 API"]
+    API --> Telemetry["Actuator / Micrometer"]
 ```
 
 ## 工程亮点
@@ -52,7 +53,7 @@ flowchart LR
 | 工单审核与通知 | 审核结果和 Outbox 事件同事务提交。发布任务在收到 RabbitMQ 确认后记录发送成功，消费者按事件 ID 去重并写入客户收件箱。 |
 | 政策检索 | Markdown 分片通过向量与关键词联合排序，综合门槛为 0.65。默认用本地 N-gram 向量和 JSON 缓存，可配置独立的 OpenAI 兼容 Embedding 接口。政策原文仅注入当轮系统消息。 |
 | 请求治理 | Redis Lua 使用服务端时钟，每个用户在滚动 60 秒内最多 15 次，超限返回 429 和 `Retry-After`。提示词护栏命中返回 403，审计只保存规则标记。 |
-| 可观测性 | 每次对话按请求记录首见工具顺序和端到端耗时。MySQL 聚合请求量、会话量、平均延迟和工具排行，统计接口只返回聚合结果。 |
+| 可观测性 | Actuator 暴露健康状态和 Micrometer 指标，支持 Prometheus 采集。对话审计另在 MySQL 聚合请求量、会话量、平均延迟和工具排行。 |
 | 多智能体 | Planner 和 Critic 通过 Spring AI `.entity(...)` 转换 JSON 为 Java Record，并在本地校验必填字段和建单步骤。Executor 仅暴露计划中的工具，按序执行并将实际工具结果交给 Critic。反思最多一次，单独修订答复，原始问题与最终答复按会话写入 Redis。 |
 | 跨语言工作流 | Java 完成限流、输入校验、政策检索和审计。Python 用 LangGraph 条件边处理建单、人工核对与咨询，通过具备服务间鉴权的 Java HTTP 接口读取订单和登记工单。 |
 
@@ -187,6 +188,44 @@ Invoke-RestMethod "$base/api/chat/langgraph" -Method Post -WebSession $copilotSe
 在 Compose 中，修改 `src/main/resources/docs/after_sales_policy.md` 后，使用客服账号调用刷新接口。启动时配置 `KNOWLEDGE_RELOAD_TOKEN`，调用时通过 `X-Knowledge-Reload-Token` 传入同一个值。原生应用可设置 `KNOWLEDGE_POLICY_LOCATION=file:...` 指向外部文件。未配置刷新令牌时，客服仅可通过回环地址调用刷新。
 
 指标基于 MySQL 审计记录，包含通过入口检查的对话和 403 护栏拒绝记录。429 在 Redis 拦截，避免用超限流量放大 MySQL 写入。会话按 `(userId, sessionId)` 去重，工具排行按请求拆分工具名后计数。
+
+## 监控与固定响应压测
+
+`GET /actuator/health` 公开应用健康状态。客服账号可以访问 `GET /actuator/metrics`、单个指标的查询路径和 `GET /actuator/prometheus`。Micrometer 的 `http.server.requests` 可按 HTTP 方法、路由模板和状态码查看次数与延迟。Prometheus 暴露请求延迟直方图。
+
+| 指标 | 记录内容 |
+| --- | --- |
+| `copilot.ticket.create` | 内部建单处理时长，按 `created`、`existing`、`rejected` 和 `error` 统计。 |
+| `copilot.chat.sse.first.payload` | SSE 控制器开始处理到应用产出第一段非空文本的时长。 |
+
+### 测量口径
+
+- 建单使用带服务间 Bearer 凭据的 `POST /api/internal/tickets`。每次提交使用独立的待发货订单。成功建单的 HTTP 请求时长计入 P95，HTTP 状态不为 200 或业务结果不为 `CREATED` 均计入错误率。
+- 聊天使用 `POST /api/chat/stream`，走客户登录、CSRF、Redis 限流和真实 Spring AI HTTP 调用。k6 驱动 Chromium 从发起 `fetch` 开始计时，到收到第一条完整的非空 `data:` 事件为止。脚本校验整个固定回复。
+- 本地模型替身发送三段固定文本。第一段在 50 ms 后发送，后两段各间隔 25 ms。两种负载顺序运行，登录和预热不计入实测样本。
+
+### 实测结果
+
+2026-11-29 16:49（北京时间）在 Windows 11 x64（Build 26200）单机运行。CPU 为 Intel Core i7-11800H（8 核 16 线程），物理内存约 15.7 GiB。应用使用 Corretto 21.0.13.1 和默认 JVM、HikariCP 配置，直连同机的 MySQL 8.0.45、Redis 7.4.8（Windows 版）与 RabbitMQ 4.3.8。固定模型使用 Node.js 24.16.0，负载使用 k6 2.3.0，SSE 客户端使用无头 Edge 158.0.4370.45。请求均走本机回环。
+
+| 场景 | 并发 VU | 预热请求 | 正式样本 | P50 | P95 | 错误率 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 新建工单 | 20 | 50 | 1,000 | 21.62 ms | **47.15 ms** | **0.00%**（0/1,000） |
+| 聊天 SSE 首条数据 | 2 | 4 | 24 | 106.50 ms | **108.29 ms** | **0.00%**（0/24） |
+
+建单正式阶段持续约 1.42 秒，每个 VU 提交 50 次。SSE 每个 VU 对应一个客户账号，各发送 2 次预热和 12 次正式请求，合计 14 次，处于 Redis 每用户每 60 秒 15 次的限额内。MySQL 实际保存了 1,050 张工单，模型替身实际收到 28 次流式调用，两项计数都包含预热。Actuator 健康状态为 `UP`，Prometheus 中的建单与 SSE 计数也分别是 1,050 和 28。
+
+### 复现
+
+1. 准备隔离的 MySQL、Redis 和 RabbitMQ。按照本机开发步骤初始化 MySQL，再向该库执行 `benchmarks/seed-orders.sql`。每次复测使用尚未对样例订单建单的库或快照。
+2. 在一个终端运行 `node benchmarks/fixed-model.mjs`。启动 Java 应用的终端设置 `SPRING_AI_OPENAI_BASE_URL=http://127.0.0.1:18081` 和占位值 `DEEPSEEK_API_KEY=benchmark-stub`，并配置两个客户账号的密码及 `COPILOT_LANGGRAPH_TOKEN`。运行 k6 的终端使用相同的账号密码和 Bearer 凭据，并通过 `BASE_URL` 指向 Java 服务。
+3. 从仓库根目录运行下列命令。若 k6 无法自动找到 Chromium，请将 `K6_BROWSER_EXECUTABLE_PATH` 指向 Edge 或 Chrome 的可执行文件。
+
+```powershell
+k6 run -e TICKET_VUS=5 -e TICKET_ITERATIONS=10 -e TICKET_ORDER_OFFSET=0 benchmarks/tickets.js
+k6 run -e SUMMARY_PATH=target/k6-tickets.json benchmarks/tickets.js
+k6 run -e SUMMARY_PATH=target/k6-chat-sse.json benchmarks/chat-sse.js
+```
 
 ## 本机开发与验证
 
