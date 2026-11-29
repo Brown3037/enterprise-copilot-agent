@@ -271,8 +271,8 @@ class MultiAgentWorkflowTest {
     }
 
     private ResultActions send(String request) throws Exception {
-        return mvc.perform(post("/api/chat/multi-agent").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("userId", "U1001", "sessionId", "phase7", "message", request))));
+        return mvc.perform(post("/api/chat/multi-agent").principal(() -> "U1001").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("sessionId", "phase7", "message", request))));
     }
 
     private String ticketNumber() {

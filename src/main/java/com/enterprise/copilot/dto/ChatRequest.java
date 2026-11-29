@@ -1,5 +1,6 @@
 package com.enterprise.copilot.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Getter;
@@ -13,8 +14,7 @@ public class ChatRequest {
     @Size(max = 64, message = "会话 ID 长度不能超过 64")
     private String sessionId;
 
-    @NotBlank(message = "用户 ID 不能为空")
-    @Size(max = 32, message = "用户 ID 长度不能超过 32")
+    @JsonIgnore
     private String userId;
 
     @NotBlank(message = "消息内容不能为空")

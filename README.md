@@ -8,7 +8,8 @@ Java 端基于 Java 21、Spring Boot 3.4 和 Spring AI 接入 DeepSeek，由 Pla
 
 ```mermaid
 flowchart LR
-    Client["客户端"] --> API["Spring MVC<br/>同步 JSON / SSE / 多智能体"]
+    Client["客户端"] --> Security["Spring Security<br/>登录会话 / RBAC / CSRF"]
+    Security --> API["Spring MVC<br/>同步 JSON / SSE / 多智能体"]
     API --> Guard["请求校验<br/>Redis + Lua 限流 / 提示词护栏"]
     Guard -->|同步 / SSE| Agent["现有对话链路<br/>Spring AI ChatClient"]
     Guard -->|multi-agent| Planner["Planner<br/>意图分流 / JSON 计划"]
@@ -38,6 +39,7 @@ flowchart LR
 
 | 能力 | 设计 |
 | --- | --- |
+| 登录与权限 | Spring Security 管理登录会话和 CSRF。聊天、会话清理、限流与业务工具使用已登录账号的 ID，客服另有指标查看与知识库刷新权限。 |
 | 流式对话 | 同步和 SSE 使用同一套 ChatClient 与系统提示。SSE 保留原始文本分片，工具 JDBC 调用在工作线程执行。 |
 | Redis 记忆 | 按用户与会话分桶，TTL 为 24 小时。超过 10 条消息后保留 1 条规则摘要和最近 6 条原话。提交完整问答，清空后在途请求无法恢复旧历史。 |
 | 业务工具 | 支持查单、列订单、查工单和创建售后工单。先校验订单归属与售后政策，再在持有订单行锁的事务内检查并创建工单。重复的待审核申请返回原单号。 |
@@ -53,16 +55,19 @@ flowchart LR
 
 ## Docker Compose 启动
 
-需要 Docker Engine 与 Compose。Windows 可使用启用 WSL 2 的 Docker Desktop，镜像使用 Linux 容器。以下命令适用于 PowerShell 7，也可以将 `DEEPSEEK_API_KEY` 存入仓库根目录已被 Git 忽略的 `.env` 文件。
+需要 Docker Engine 与 Compose。Windows 可使用启用 WSL 2 的 Docker Desktop，镜像使用 Linux 容器。以下命令适用于 PowerShell 7。账号密码和模型密钥也可存入仓库根目录已被 Git 忽略的 `.env` 文件。
 
 ```powershell
+$env:COPILOT_CUSTOMER_1001_PASSWORD = Read-Host -MaskInput 'U1001 登录密码'
+$env:COPILOT_CUSTOMER_1002_PASSWORD = Read-Host -MaskInput 'U1002 登录密码'
+$env:COPILOT_SUPPORT_PASSWORD = Read-Host -MaskInput 'S1001 登录密码'
 $env:DEEPSEEK_API_KEY = Read-Host -MaskInput 'DeepSeek API Key'
 docker compose up --build -d
 docker compose ps
 Invoke-RestMethod http://127.0.0.1:8080/api/health/check
 ```
 
-暂时没有模型密钥时，可以直接启动并体验健康检查、知识库检索和指标接口。对话通过输入校验后会返回 503，提示配置密钥。
+暂时没有模型密钥时，可以省略其配置。健康检查、知识库检索和客服指标仍可用。需要模型的对话通过输入校验后返回 503。
 
 - 应用默认发布到宿主机 `127.0.0.1:8080`。端口冲突时可设置 `APP_PORT=18080`。MySQL 和 Redis 使用 Compose 内部网络。
 - MySQL 首次启动时加载三张业务表及三笔演示订单。应用使用独立的 MySQL 用户。重新创建容器时，命名卷保留业务数据、Redis 数据和知识索引。
@@ -71,41 +76,49 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/check
 
 停止应用与中间件时运行 `docker compose down`。查看启动日志可运行 `docker compose logs -f app`。
 
+## 登录与权限
+
+启动 Java 服务后，访问 http://127.0.0.1:8080/ 并登录工作台。只为有配置密码的账号启用登录。每个账号可以使用流式对话、多智能体和 LangGraph 模式，查看自己的对话和执行轨迹。
+
+| 账号 | 权限 |
+| --- | --- |
+| 客户 `U1001`、`U1002` | 对话、清空自己的会话、检索售后政策。订单及工单仍按登录账号校验归属。 |
+| 客服 `S1001` | 使用自己的会话、检索售后政策、查看汇总指标和按配置刷新知识库。 |
+| 匿名访问者 | 登录、获取登录表单所需的 CSRF 令牌和查看服务健康状态。 |
+
 ## API 示例
 
-启动 Java 服务后，访问 http://127.0.0.1:8080/ 打开客服工作台。可以切换演示用户，在流式对话、多智能体和 LangGraph 模式之间切换，并查看每轮的执行轨迹。会话列表保存在当前浏览器中。
-
-下面的请求体适用于 `POST /api/chat` 和 `POST /api/chat/stream`。
-
-```json
-{
-  "sessionId": "resume-demo-01",
-  "userId": "U1001",
-  "message": "请帮我查询订单 ORD-2026001 的状态"
-}
-```
+以下命令以 `U1001` 登录，将 Cookie 保存到 `$copilotSession`，并使用登录后签发的 CSRF 令牌发起聊天请求。浏览器工作台会自动带上会话 Cookie 和令牌。
 
 ```powershell
 $base = 'http://127.0.0.1:8080'
+$loginCsrf = (Invoke-RestMethod "$base/api/auth/csrf" -SessionVariable copilotSession).data
+$loginBody = @{ username = 'U1001'; password = $env:COPILOT_CUSTOMER_1001_PASSWORD }
+$loginBody[$loginCsrf.parameterName] = $loginCsrf.token
+Invoke-WebRequest "$base/login" -Method Post -ContentType 'application/x-www-form-urlencoded' -Body $loginBody -WebSession $copilotSession | Out-Null
+
+$account = (Invoke-RestMethod "$base/api/auth/session" -WebSession $copilotSession).data
+$csrfHeaders = @{}
+$csrfHeaders[$account.csrfHeader] = $account.csrfToken
 $body = @{
     sessionId = 'resume-demo-01'
-    userId = 'U1001'
     message = '请帮我查询订单 ORD-2026001 的状态'
 } | ConvertTo-Json -Compress
 
-Invoke-RestMethod "$base/api/chat" -Method Post -ContentType 'application/json; charset=utf-8' -Body $body
-$body | curl.exe -N "$base/api/chat/stream" -H 'Content-Type: application/json' -H 'Accept: text/event-stream' --data-binary '@-'
-Invoke-RestMethod "$base/api/metrics/summary"
+Invoke-RestMethod "$base/api/chat" -Method Post -WebSession $copilotSession -Headers $csrfHeaders -ContentType 'application/json; charset=utf-8' -Body $body
 ```
+
+所有聊天入口共用 `sessionId` 和 `message` 请求字段。即使旧客户端发送了 `userId`，也始终以登录账号为准。刷新知识库、清空记忆和退出登录同样需要 CSRF 令牌。
 
 | 请求 | 用途 |
 | --- | --- |
+| `POST /api/chat/stream` | 流式返回 SSE 文本。 |
 | `POST /api/chat/multi-agent` | 返回 `plan`、`review`、`reflectionTriggered`、`toolsInvoked`、`totalLatencyMs` 和 `finalReply`。简单任务沿用原链路，`review` 为 `null`。 |
-| `GET /api/health/check` | 验证 MySQL、Redis 和样例订单数据。 |
+| `GET /api/health/check` | 返回应用、MySQL 和 Redis 的状态。 |
 | `GET /api/knowledge/search?query=专线宽带已经完成了能退款吗` | 返回政策内容、综合分、文档名和条款编号。 |
-| `POST /api/knowledge/reload` | 重新加载受信任的 Markdown，验证成功后原子切换索引。 |
-| `DELETE /api/chat/memory/resume-demo-01?userId=U1001` | 清空用户会话的 Redis 记忆。 |
-| `GET /api/metrics/summary` | 获取审计请求数、独立会话数、平均延迟和工具分布。 |
+| `POST /api/knowledge/reload` | 客服重新加载受信任的 Markdown，验证成功后原子切换索引。 |
+| `DELETE /api/chat/memory/resume-demo-01` | 清空登录账号在指定会话下的 Redis 记忆。 |
+| `GET /api/metrics/summary` | 客服查看审计请求数、独立会话数、平均延迟和工具分布。 |
 
 用相同的请求体调用 `POST /api/chat/multi-agent`。示例复合请求是 `列出我名下的订单，逐笔核对能否自助退款。对符合条件的订单提交退款申请，原因是项目取消。` 该请求会登记符合条件的待审核工单。仅需演示审查流程时，可以提问 `先列出我名下的订单，再逐笔说明退款条件。`
 
@@ -128,20 +141,19 @@ python -m venv .venv
 
 Python 默认使用 `LANGGRAPH_MODE=mock`，可在没有模型密钥时联调真实 Java 业务回调。需要模型推理时，在 Python 终端设置 `LANGGRAPH_MODE=live` 和 `DEEPSEEK_API_KEY`。若 Java 改用其他端口，同时在 Python 终端设置 `JAVA_COPILOT_URL`。两个服务互访时发送 Bearer 凭据，Python 的 `GET /health` 可直接检查服务状态。
 
-用示例用户 `U1001` 运行下列命令会为待发货云服务器登记退款工单，重复提交返回原待审核工单号。
+沿用 API 示例中 `U1001` 的登录会话和 CSRF 令牌。下列命令会为待发货云服务器登记退款工单，重复提交返回原待审核工单号。
 
 ```powershell
 $body = @{
     sessionId = 'langgraph-demo-01'
-    userId = 'U1001'
     message = '请为订单 ORD-2026001 申请退款，原因是项目取消。'
 } | ConvertTo-Json -Compress
-Invoke-RestMethod 'http://127.0.0.1:8080/api/chat/langgraph' -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+Invoke-RestMethod "$base/api/chat/langgraph" -Method Post -WebSession $copilotSession -Headers $csrfHeaders -ContentType 'application/json; charset=utf-8' -Body $body
 ```
 
 自动建单入口识别包含单个订单编号、明确申请类型和原因的请求。专线订单、实付金额达到 5000 元的订单、政策依据不足和 Java 拒绝的申请都会生成 `DRAFT` 人工交接草稿。草稿作为接口返回内容，用户可交给人工客服核对。订单归属、金额、政策和重复待审核工单在 Java 写入事务内复核。
 
-在 Compose 中，修改 `src/main/resources/docs/after_sales_policy.md` 后可以调用刷新接口。启动时配置 `KNOWLEDGE_RELOAD_TOKEN`，调用时通过 `X-Knowledge-Reload-Token` 传入同一个值。原生应用可设置 `KNOWLEDGE_POLICY_LOCATION=file:...` 指向外部文件，本机直连可使用回环地址调用刷新。
+在 Compose 中，修改 `src/main/resources/docs/after_sales_policy.md` 后，使用客服账号调用刷新接口。启动时配置 `KNOWLEDGE_RELOAD_TOKEN`，调用时通过 `X-Knowledge-Reload-Token` 传入同一个值。原生应用可设置 `KNOWLEDGE_POLICY_LOCATION=file:...` 指向外部文件。未配置刷新令牌时，客服仅可通过回环地址调用刷新。
 
 指标基于 MySQL 审计记录，包含通过入口检查的对话和 403 护栏拒绝记录。429 在 Redis 拦截，避免用超限流量放大 MySQL 写入。会话按 `(userId, sessionId)` 去重，工具排行按请求拆分工具名后计数。
 
@@ -154,7 +166,7 @@ mvn -B test
 mvn -B verify
 ```
 
-`mvn -B test` 运行使用模拟模型响应的测试，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 启动临时 MySQL 和 Redis，验证同一订单并发提交只生成一张工单，以及 Redis Lua 限流的配额、用户隔离和窗口恢复。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
+`mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 启动临时 MySQL 和 Redis，验证同一订单并发提交只生成一张工单，以及 Redis Lua 限流的配额、用户隔离和窗口恢复。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
 
 本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。
 
@@ -166,4 +178,4 @@ mvn -B verify
 
 ## 使用边界
 
-这是本机演示与面试项目。HTTP 层目前以请求所带的 `userId` 标识用户。对外部署前，应通过可信登录身份绑定用户、组织与权限，并配置 HTTPS 和独立的运维访问控制。提示词特征检测为输入侧防御，订单归属、事务和政策校验由后端执行。售后工具创建的是待审核工单，资金处理由后续业务流程完成。
+这是本机演示与面试项目，演示账号保存在应用内存中，并使用服务器端登录会话。对外部署需要配置 HTTPS，并接入正式的账号、组织与运维权限管理。提示词特征检测为输入侧防御，订单归属、事务和政策校验由后端执行。售后工具创建的是待审核工单，资金处理由后续业务流程完成。

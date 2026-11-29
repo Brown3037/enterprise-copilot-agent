@@ -118,8 +118,8 @@ class LangGraphBridgeServiceTest {
     }
 
     private ResultActions chat(String message) throws Exception {
-        return mvc.perform(post("/api/chat/langgraph").contentType(MediaType.APPLICATION_JSON)
-                .content(json.writeValueAsBytes(Map.of("userId", "U1001", "sessionId", "phase8-test",
+        return mvc.perform(post("/api/chat/langgraph").principal(() -> "U1001").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(Map.of("sessionId", "phase8-test",
                         "message", message))));
     }
 }

@@ -1,6 +1,11 @@
 server:
   address: ${SERVER_ADDRESS:127.0.0.1}
   port: ${SERVER_PORT:8080}
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:
@@ -39,6 +44,10 @@ mybatis-plus:
       id-type: auto
 
 copilot:
+  security:
+    customer-1001-password: ${COPILOT_CUSTOMER_1001_PASSWORD:}
+    customer-1002-password: ${COPILOT_CUSTOMER_1002_PASSWORD:}
+    support-password: ${COPILOT_SUPPORT_PASSWORD:}
   langgraph:
     base-url: ${LANGGRAPH_BASE_URL:http://127.0.0.1:8090}
     token: ${COPILOT_LANGGRAPH_TOKEN:}
