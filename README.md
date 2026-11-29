@@ -147,16 +147,16 @@ Invoke-RestMethod 'http://127.0.0.1:8080/api/chat/langgraph' -Method Post -Conte
 
 ## 本机开发与验证
 
-使用 JDK 21、Maven、MySQL 8.0 和 Redis。先在 MySQL 执行 `src/main/resources/db/init.sql`，配置应用连接，再启动。
+使用 JDK 21 和 Maven 运行测试。
 
 ```powershell
-mvn -B clean verify
-mvn spring-boot:run
+mvn -B test
+mvn -B verify
 ```
 
-`mvn -B test` 使用模拟模型响应覆盖正常协同、工单号遗漏后的修订和连续驳回，无需在线模型密钥或中间件。
+`mvn -B test` 运行使用模拟模型响应的测试，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 启动临时 MySQL 和 Redis，验证同一订单并发提交只生成一张工单，以及 Redis Lua 限流的配额、用户隔离和窗口恢复。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
 
-可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。
+本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。
 
 建议从三条链路复现验证。
 
