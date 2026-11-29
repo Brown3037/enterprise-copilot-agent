@@ -31,6 +31,12 @@ flowchart LR
     Agent <--> Tools["业务工具<br/>订单归属 / 政策与事务校验"]
     Executor <--> Tools
     Tools --> DB[("MySQL<br/>订单、工单、对话审计")]
+    Security --> Review["客服审核工单"]
+    Review --> DB
+    DB --> Outbox["Outbox 发布任务"]
+    Outbox --> Rabbit[("RabbitMQ")]
+    Rabbit --> Inbox["通知消费者"]
+    Inbox --> DB
     API --> DB
     DB --> Metrics["实时指标 API"]
 ```
@@ -43,6 +49,7 @@ flowchart LR
 | 流式对话 | 同步和 SSE 使用同一套 ChatClient 与系统提示。SSE 保留原始文本分片，工具 JDBC 调用在工作线程执行。 |
 | Redis 记忆 | 按用户与会话分桶，TTL 为 24 小时。超过 10 条消息后保留 1 条规则摘要和最近 6 条原话。提交完整问答，清空后在途请求无法恢复旧历史。 |
 | 业务工具 | 支持查单、列订单、查工单和创建售后工单。先校验订单归属与售后政策，再在持有订单行锁的事务内检查并创建工单。重复的待审核申请返回原单号。 |
+| 工单审核与通知 | 审核结果和 Outbox 事件同事务提交。发布任务在收到 RabbitMQ 确认后记录发送成功，消费者按事件 ID 去重并写入客户收件箱。 |
 | 政策检索 | Markdown 分片通过向量与关键词联合排序，综合门槛为 0.65。默认用本地 N-gram 向量和 JSON 缓存，可配置独立的 OpenAI 兼容 Embedding 接口。政策原文仅注入当轮系统消息。 |
 | 请求治理 | Redis Lua 使用服务端时钟，每个用户在滚动 60 秒内最多 15 次，超限返回 429 和 `Retry-After`。提示词护栏命中返回 403，审计只保存规则标记。 |
 | 可观测性 | 每次对话按请求记录首见工具顺序和端到端耗时。MySQL 聚合请求量、会话量、平均延迟和工具排行，统计接口只返回聚合结果。 |
@@ -69,9 +76,10 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/check
 
 暂时没有模型密钥时，可以省略其配置。健康检查、知识库检索和客服指标仍可用。需要模型的对话通过输入校验后返回 503。
 
-- 应用默认发布到宿主机 `127.0.0.1:8080`。端口冲突时可设置 `APP_PORT=18080`。MySQL 和 Redis 使用 Compose 内部网络。
-- MySQL 首次启动时加载三张业务表及三笔演示订单。应用使用独立的 MySQL 用户。重新创建容器时，命名卷保留业务数据、Redis 数据和知识索引。
+- 应用默认发布到宿主机 `127.0.0.1:8080`。端口冲突时可设置 `APP_PORT=18080`。MySQL、Redis 和 RabbitMQ 使用 Compose 内部网络。
+- MySQL 首次启动时加载初始业务表和三笔演示订单。应用启动时执行 `db/ticket-review.sql`，为新库或已有卷补齐审核记录、Outbox 和站内通知表。命名卷保存 MySQL、Redis、RabbitMQ 和知识索引的数据。
 - Compose 提供本机演示密码。可通过 `MYSQL_ROOT_PASSWORD`、`MYSQL_USER` 和 `MYSQL_PASSWORD` 覆盖。首次创建 MySQL 数据卷时设置这些变量。
+- RabbitMQ 的 Compose 演示账号可通过 `RABBITMQ_USER` 和 `RABBITMQ_PASSWORD` 覆盖。首次创建 RabbitMQ 数据卷时设置这些变量。
 - 可选配置 `EMBEDDING_BASE_URL`、`EMBEDDING_API_KEY` 和 `EMBEDDING_MODEL` 切换向量模型。通过 `EMBEDDING_PATH` 覆盖默认的 `/v1/embeddings` 路径。
 
 停止应用与中间件时运行 `docker compose down`。查看启动日志可运行 `docker compose logs -f app`。
@@ -82,8 +90,8 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health/check
 
 | 账号 | 权限 |
 | --- | --- |
-| 客户 `U1001`、`U1002` | 对话、清空自己的会话、检索售后政策。订单及工单仍按登录账号校验归属。 |
-| 客服 `S1001` | 使用自己的会话、检索售后政策、查看汇总指标和按配置刷新知识库。 |
+| 客户 `U1001`、`U1002` | 对话、清空自己的会话、检索售后政策、查看自己的站内通知。订单及工单仍按登录账号校验归属。 |
+| 客服 `S1001` | 使用自己的会话、检索售后政策、审核工单、查看汇总指标和按配置刷新知识库。 |
 | 匿名访问者 | 登录、获取登录表单所需的 CSRF 令牌和查看服务健康状态。 |
 
 ## API 示例
@@ -123,6 +131,29 @@ Invoke-RestMethod "$base/api/chat" -Method Post -WebSession $copilotSession -Hea
 用相同的请求体调用 `POST /api/chat/multi-agent`。示例复合请求是 `列出我名下的订单，逐笔核对能否自助退款。对符合条件的订单提交退款申请，原因是项目取消。` 该请求会登记符合条件的待审核工单。仅需演示审查流程时，可以提问 `先列出我名下的订单，再逐笔说明退款条件。`
 
 复杂任务最多执行 32 次业务工具调用。批量判断按当前用户的订单类型与状态提取适用条款，实际建单仍在事务中逐笔校验。反思轮沿用原工具回执，不执行新操作。第二次审查仍驳回时，响应会提示人工核对，并保留实际建单回执。
+
+## 工单审核与站内通知
+
+客服从待审核列表取得工单号，并提交 `APPROVED` 或 `REJECTED` 及审核原因。工单从 `OPEN` 进入终态。工单不存在时返回 404，已经审核时返回 409。审核记录包含当前客服账号、原因和时间。退款等资金操作由后续业务流程处理。
+
+| 请求 | 权限与结果 |
+| --- | --- |
+| `GET /api/tickets/pending?limit=20` | 客服按创建时间读取待审核工单。 |
+| `POST /api/tickets/{ticketNo}/review` | 客服提交审核，需携带登录会话和 CSRF 令牌。 |
+| `GET /api/notifications?limit=20` | 客户从自己的收件箱读取审核结果，最新的通知排在前面。 |
+
+沿用 API 示例的登录步骤，以 `S1001` 建立客服会话。下列命令审核第一张待审核工单。
+
+```powershell
+$pending = (Invoke-RestMethod "$base/api/tickets/pending" -WebSession $copilotSession).data
+$ticketNo = $pending[0].ticketNo
+$review = @{ decision = 'APPROVED'; reason = '已核对订单和售后政策' } | ConvertTo-Json -Compress
+Invoke-RestMethod "$base/api/tickets/$ticketNo/review" -Method Post -WebSession $copilotSession -Headers $csrfHeaders -ContentType 'application/json; charset=utf-8' -Body $review
+```
+
+使用工单所属的客户账号登录后，可调用 `GET /api/notifications` 查看异步到达的审核结果。
+
+工单状态、审核记录和 Outbox 写入同一 MySQL 事务。发布暂时失败时，Outbox 保留事件并退避重试。消费者以事件 ID 为唯一键写入站内通知，收到重复消息时只保留一条。消费失败最多处理 3 次，耗尽后进入 `copilot.ticket.notifications.dlq`。
 
 ## Java 与 Python 工作流联调
 
@@ -166,9 +197,9 @@ mvn -B test
 mvn -B verify
 ```
 
-`mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 启动临时 MySQL 和 Redis，验证同一订单并发提交只生成一张工单，以及 Redis Lua 限流的配额、用户隔离和窗口恢复。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
+`mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 验证 MySQL 并发建单、Redis Lua 限流和 RabbitMQ 通知流程，覆盖审核事务回滚、重复投递、重试和死信队列。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
 
-本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。
+本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。RabbitMQ 默认连接 `127.0.0.1:5672`，可通过 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER` 和 `RABBITMQ_PASSWORD` 覆盖。
 
 建议从三条链路复现验证。
 

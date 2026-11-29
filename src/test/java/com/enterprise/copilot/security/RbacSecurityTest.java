@@ -9,13 +9,17 @@ import com.enterprise.copilot.controller.HealthController;
 import com.enterprise.copilot.controller.InternalBizController;
 import com.enterprise.copilot.controller.KnowledgeController;
 import com.enterprise.copilot.controller.MetricsController;
+import com.enterprise.copilot.controller.NotificationController;
+import com.enterprise.copilot.controller.TicketReviewController;
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.mapper.ChatAuditLogMapper;
 import com.enterprise.copilot.memory.RedisChatMemory;
+import com.enterprise.copilot.notification.TicketNotificationService;
 import com.enterprise.copilot.service.AfterSalesTicketService;
 import com.enterprise.copilot.service.CopilotChatService;
 import com.enterprise.copilot.service.KnowledgeBaseService;
 import com.enterprise.copilot.service.LangGraphBridgeService;
+import com.enterprise.copilot.service.TicketReviewService;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import reactor.core.publisher.Flux;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -65,6 +70,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @ContextConfiguration(classes = {SpringSecurityConfig.class, AuthController.class, ChatController.class,
         HealthController.class, KnowledgeController.class, MetricsController.class, InternalBizController.class,
+        NotificationController.class, TicketReviewController.class,
         LangGraphInternalAuth.class, GlobalExceptionHandler.class})
 class RbacSecurityTest {
 
@@ -99,6 +105,10 @@ class RbacSecurityTest {
     private CustomerServiceTools customerTools;
     @MockitoBean
     private AfterSalesTicketService tickets;
+    @MockitoBean
+    private TicketReviewService ticketReviews;
+    @MockitoBean
+    private TicketNotificationService notifications;
     @MockitoBean
     private JdbcTemplate jdbc;
     @MockitoBean
@@ -199,6 +209,53 @@ class RbacSecurityTest {
         var loggedRequest = ArgumentCaptor.forClass(ChatRequest.class);
         verify(chat).chatSync(loggedRequest.capture());
         assertThat(loggedRequest.getValue().getUserId()).isEqualTo("S1001");
+    }
+
+    @Test
+    void onlySupportCanReviewTicketsAndReviewerComesFromTheLoginSession() throws Exception {
+        var customer = login("U1001", "customer-one-test", "CUSTOMER");
+        var support = login("S1001", "support-test", "SUPPORT");
+        String reviewPath = "/api/tickets/TKT-20261129-1234/review";
+        String review = """
+                {"decision":"REJECTED","reason":"Policy does not apply","reviewerId":"U1002"}
+                """;
+
+        mvc.perform(get("/api/tickets/pending").session(customer.session())).andExpect(status().isForbidden());
+        mvc.perform(customer.withCsrf(post(reviewPath)).contentType(MediaType.APPLICATION_JSON).content(review))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(reviewPath).session(support.session()).contentType(MediaType.APPLICATION_JSON).content(review))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(ticketReviews);
+
+        when(ticketReviews.listPending(10)).thenReturn(List.of());
+        when(ticketReviews.review("TKT-20261129-1234", "S1001", TicketReviewService.Decision.REJECTED,
+                "Policy does not apply"))
+                .thenReturn(new TicketReviewService.ReviewReceipt("TKT-20261129-1234", "REJECTED", "S1001",
+                        "Policy does not apply", LocalDateTime.of(2026, 11, 29, 12, 0)));
+        mvc.perform(get("/api/tickets/pending").session(support.session()).param("limit", "10"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/tickets/pending").session(support.session()).param("limit", "101"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(support.withCsrf(post(reviewPath)).contentType(MediaType.APPLICATION_JSON).content(review))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("REJECTED"))
+                .andExpect(jsonPath("$.data.reviewerId").value("S1001"));
+        verify(ticketReviews).review("TKT-20261129-1234", "S1001", TicketReviewService.Decision.REJECTED,
+                "Policy does not apply");
+    }
+
+    @Test
+    void inboxUsesTheCurrentCustomerAndCannotBeReadWithSupportCredentials() throws Exception {
+        var customer = login("U1001", "customer-one-test", "CUSTOMER");
+        var support = login("S1001", "support-test", "SUPPORT");
+        when(notifications.listForUser("U1001", 20)).thenReturn(List.of());
+
+        mvc.perform(get("/api/notifications").session(support.session()).param("userId", "U1001"))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(notifications);
+        mvc.perform(get("/api/notifications").session(customer.session()).param("userId", "U1002"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data").isArray());
+        verify(notifications).listForUser("U1001", 20);
     }
 
     @Test
