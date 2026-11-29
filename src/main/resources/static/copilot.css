@@ -101,13 +101,16 @@ button, select { -webkit-tap-highlight-color: transparent; }
 .session-button[aria-current="true"] { color: #f4f9ec; background: #33463a; border-color: #4b6050; }
 .session-button .icon { width: 16px; height: 16px; color: #bdd396; }
 .session-button span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.profile { display: flex; align-items: center; gap: 10px; border-top: 1px solid #3b4b40; padding: 17px 5px 2px; margin-top: 10px; position: relative; }
+.auth-status { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 20px; text-align: center; }
+.auth-status a { color: #27543c; }
+.profile { display: flex; align-items: center; gap: 10px; border-top: 1px solid #3b4b40; padding: 17px 5px 2px; margin-top: 10px; }
 .profile-avatar { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #d3e5b8; color: #23352a; font: 700 13px ui-monospace, Consolas, monospace; }
 .profile-text { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .profile-text span { font-size: 11px; color: #adbfaf; }
-.profile select { appearance: none; border: 0; padding: 1px 23px 1px 0; background: transparent; color: #f1f7ed; font-weight: 700; width: 100%; cursor: pointer; }
-.profile select option { background: var(--forest); color: #fff; }
-.profile-chevron { width: 15px; height: 15px; color: #adbfaf; pointer-events: none; position: absolute; right: 6px; bottom: 5px; }
+.profile-text strong { color: #f1f7ed; }
+.profile-logout { padding: 4px 8px; border: 1px solid #687b6d; border-radius: 7px; background: transparent; color: #f1f7ed; font-size: 12px; white-space: nowrap; }
+.profile-logout:hover { background: #3b4b40; }
+.logout-error { margin: 6px 5px 0; color: #fbd7cc; font-size: 12px; }
 
 .main-panel, .details { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
 .main-header, .details-header {

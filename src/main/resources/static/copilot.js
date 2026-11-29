@@ -30,11 +30,12 @@ const stepNames = {
 };
 const routeNames = { INFO_ONLY: "只读咨询", AUTO_TICKET: "自动建单", HUMAN_ESCALATION: "人工核对" };
 const orderStatuses = { PENDING_SHIP: "待发货", SHIPPED: "已发货", COMPLETED: "已完成", REFUNDED: "已退款" };
-const storageKey = "enterprise-copilot.workspace.v1";
-const personas = ["U1001", "U1002"];
+const storageKey = "enterprise-copilot.workspace.v2";
+const sampleOrders = { U1001: "ORD-2026001", U1002: "ORD-2026003" };
 const $ = id => document.getElementById(id);
 const ui = Object.fromEntries([
-    "sidebar", "details", "main-panel", "new-chat", "session-list", "persona", "profile-avatar",
+    "workspace", "auth-status", "auth-status-text", "auth-retry", "logout", "logout-error",
+    "sidebar", "details", "main-panel", "new-chat", "session-list", "profile-avatar", "profile-role", "profile-user",
     "open-sessions", "open-details", "welcome", "starters", "thread", "messages", "conversation-scroll",
     "composer", "prompt", "send", "stop", "mode-hint", "trace-title", "trace-status", "trace-caption", "steps",
     "trace-result", "refresh", "services", "backdrop", "announcement"
@@ -58,45 +59,38 @@ function icon(name) {
     return svg;
 }
 
-function readWorkspace() {
+function readWorkspace(userId) {
     try {
-        const stored = JSON.parse(localStorage.getItem(storageKey));
-        if (!Array.isArray(stored?.sessions)) return { sessions: [] };
+        const stored = JSON.parse(sessionStorage.getItem(storageKey));
+        if (stored?.userId !== userId || !Array.isArray(stored?.sessions)) return { sessions: [] };
         stored.sessions = stored.sessions.filter(chat =>
             typeof chat?.id === "string" && typeof chat.title === "string"
-            && personas.includes(chat.userId) && Object.hasOwn(modes, chat.mode) && Array.isArray(chat.messages));
+            && Object.hasOwn(modes, chat.mode) && Array.isArray(chat.messages));
         return stored;
     } catch {
         return { sessions: [] };
     }
 }
 
-const saved = readWorkspace();
-const sessions = saved.sessions;
-for (const chat of sessions) {
-    for (const message of chat.messages) {
-        if (message.status === "pending") {
-            message.status = "stopped";
-            message.note = "上次接收未完成。";
-        }
-    }
-}
-
-let active = sessions.find(chat => chat.id === saved.activeId) || sessions[0];
+let account = null;
+let sessions = [];
+let active = null;
 let pending = null;
 let selectedTrace = null;
 let drawer = null;
 let drawerTrigger = null;
 
-function createSession(userId, mode = "stream") {
-    const chat = { id: crypto.randomUUID(), title: "新会话", userId, mode, draft: "", messages: [] };
+function createSession(mode = "stream") {
+    const chat = { id: crypto.randomUUID(), title: "新会话", mode, draft: "", messages: [] };
     sessions.unshift(chat);
     return chat;
 }
 
 function persist() {
+    if (!account || !active) return;
     try {
-        localStorage.setItem(storageKey, JSON.stringify({
+        sessionStorage.setItem(storageKey, JSON.stringify({
+            userId: account.userId,
             activeId: active.id,
             sessions: sessions.slice(0, 40).map(chat => ({ ...chat, messages: chat.messages.slice(-60) }))
         }));
@@ -106,7 +100,7 @@ function persist() {
 }
 
 function renderSessions() {
-    const buttons = sessions.filter(chat => chat.userId === active.userId).map(chat => {
+    const buttons = sessions.map(chat => {
         const button = element("button", "session-button");
         button.type = "button";
         button.title = chat.title;
@@ -121,8 +115,6 @@ function renderSessions() {
 function selectSession(chat) {
     active = chat;
     selectedTrace = chat.messages.findLast(message => message.role === "assistant");
-    ui.persona.value = chat.userId;
-    ui["profile-avatar"].textContent = chat.userId.slice(-2);
     ui.prompt.value = chat.draft || "";
     closeDrawer(false);
     renderSessions();
@@ -134,12 +126,17 @@ function selectSession(chat) {
 }
 
 function renderStarters() {
-    const order = active.userId === "U1001" ? "ORD-2026001" : "ORD-2026003";
-    const starters = [
+    const order = account.role === "CUSTOMER" && sampleOrders[account.userId];
+    const starters = order ? [
         ["orders", "", "查询订单", "看看 " + order + " 的最新状态", "stream", "请帮我查询订单 " + order + " 的当前状态。"],
         ["policy", "tone-gold", "核对退款条件", "按订单状态查看退款规则", "graph", "订单 " + order + " 可以申请退款吗？我只想核对政策。"],
         ["list", "tone-blue", "逐笔梳理售后", "列出本人订单并核对政策", "agents", "请先列出我名下的订单，再逐笔说明各订单适用的售后条款。只查询，不提交申请。"],
         ["flow", "tone-violet", "查看订单工作流", "获取本人订单并查看节点轨迹", "graph", "请列出我名下的订单、当前状态和可办理的售后类型。"]
+    ] : [
+        ["policy", "", "查询退换货政策", "了解适用条件和办理步骤", "stream", "请概述常见的退换货条件和办理步骤。"],
+        ["policy", "tone-gold", "核对退款条件", "了解不同订单状态的退款规则", "graph", "不同订单状态适用哪些退款规则？"],
+        ["list", "tone-blue", "梳理售后问题", "准备核对售后申请", "agents", "核对售后申请时，需要确认哪些信息？"],
+        ["flow", "tone-violet", "了解人工核对", "查阅需要人工处理的情况", "graph", "什么情况下，售后申请需要人工核对？"]
     ];
     ui.starters.replaceChildren(...starters.map(([glyph, tone, title, subtitle, mode, prompt]) => {
         const button = element("button", "starter");
@@ -405,7 +402,7 @@ function traceCard(title, text, review = false) {
 }
 
 function renderServices(state, data) {
-    const targets = [["Java 网关", state], ["MySQL", data && Number.isFinite(data.mysqlOrderCount) ? "up" : "unknown"],
+    const targets = [["Java 网关", state], ["MySQL", data?.mysqlStatus === "OK" ? "up" : "unknown"],
         ["Redis", data?.redisStatus === "OK" ? "up" : "unknown"]];
     ui.services.replaceChildren(...targets.map(([title, status]) => {
         const row = element("div", "service-row");
@@ -436,6 +433,115 @@ async function responseData(response) {
         throw new Error(value?.message || "请求失败（HTTP " + response.status + "）");
     }
     return value.data;
+}
+
+async function loadAccount() {
+    const response = await fetch("/api/auth/session", { signal: AbortSignal.timeout(6000), cache: "no-store" });
+    return response.status === 401 ? null : responseData(response);
+}
+
+function leaveWorkspace(path) {
+    account = null;
+    pending?.controller.abort();
+    sessions = [];
+    active = null;
+    selectedTrace = null;
+    ui.workspace.hidden = true;
+    ui.workspace.replaceChildren();
+    try {
+        sessionStorage.removeItem(storageKey);
+    } catch {
+        // The workspace is still cleared when browser storage is unavailable.
+    }
+    window.location.replace(path);
+}
+
+async function refreshAccount() {
+    if (!account) return false;
+    const current = await loadAccount();
+    if (!account) return false;
+    if (!current) {
+        leaveWorkspace("/login");
+    } else if (account.userId !== current.userId || account.role !== current.role) {
+        leaveWorkspace("/");
+    } else {
+        account = current;
+    }
+    return Boolean(account);
+}
+
+function showAuthStatus(text, retry = false) {
+    ui.workspace.hidden = true;
+    ui["auth-status-text"].textContent = text;
+    ui["auth-retry"].hidden = !retry;
+    ui["auth-status"].hidden = false;
+}
+
+async function restoreVisibleWorkspace() {
+    if (!account || document.hidden) return;
+    showAuthStatus("正在验证登录状态…");
+    try {
+        if (await refreshAccount() && !document.hidden) {
+            ui["auth-status"].hidden = true;
+            ui.workspace.hidden = false;
+        }
+    } catch {
+        showAuthStatus("无法确认登录状态。", true);
+    }
+}
+
+async function logout() {
+    if (!account) return;
+    ui.logout.disabled = true;
+    ui["logout-error"].hidden = true;
+    try {
+        const response = await fetch("/logout", {
+            method: "POST",
+            headers: { [account.csrfHeader]: account.csrfToken },
+            signal: AbortSignal.timeout(6000),
+            cache: "no-store"
+        });
+        if (response.ok || response.status === 401) {
+            leaveWorkspace("/login?logout");
+            return;
+        }
+        if (response.status === 403 && !await refreshAccount()) return;
+        throw new Error("退出失败");
+    } catch {
+        ui["logout-error"].textContent = "退出失败，请重试。";
+        ui["logout-error"].hidden = false;
+    } finally {
+        ui.logout.disabled = false;
+    }
+}
+
+async function initializeWorkspace() {
+    try {
+        account = await loadAccount();
+        if (!account) {
+            leaveWorkspace("/login");
+            return;
+        }
+        const saved = readWorkspace(account.userId);
+        sessions = saved.sessions;
+        for (const chat of sessions) {
+            for (const message of chat.messages) {
+                if (message.status === "pending") {
+                    message.status = "stopped";
+                    message.note = "上次接收未完成。";
+                }
+            }
+        }
+        ui["profile-avatar"].textContent = account.userId.slice(-2);
+        ui["profile-user"].textContent = account.userId;
+        ui["profile-role"].textContent = account.role === "SUPPORT" ? "客服" : "客户";
+        selectSession(sessions.find(chat => chat.id === saved.activeId) || sessions[0] || createSession());
+        ui["auth-status"].hidden = true;
+        ui.workspace.hidden = document.hidden;
+        checkServices();
+    } catch {
+        showAuthStatus("无法确认登录状态。", true);
+    }
 }
 
 async function readStream(response, append) {
@@ -471,7 +577,7 @@ async function readStream(response, append) {
 async function send(event) {
     event.preventDefault();
     const query = ui.prompt.value.trim();
-    if (!query || pending) return;
+    if (!account || !query || pending) return;
 
     const chat = active;
     const mode = modes[chat.mode];
@@ -511,10 +617,19 @@ async function send(event) {
     try {
         const response = await fetch(mode.endpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json", Accept: answer.mode === "stream" ? "text/event-stream" : "application/json" },
-            body: JSON.stringify({ userId: chat.userId, sessionId: chat.id, message: query }),
+            headers: {
+                "Content-Type": "application/json",
+                Accept: answer.mode === "stream" ? "text/event-stream" : "application/json",
+                [account.csrfHeader]: account.csrfToken
+            },
+            body: JSON.stringify({ sessionId: chat.id, message: query }),
             signal: controller.signal
         });
+        if (response.status === 401) {
+            leaveWorkspace("/login");
+            return;
+        }
+        if (response.status === 403 && !await refreshAccount()) return;
         if (answer.mode === "stream") {
             await readStream(response, append);
         } else {
@@ -531,12 +646,14 @@ async function send(event) {
         announce(answer.note);
     } finally {
         pending = null;
-        if (active === chat) {
-            renderMessages();
-            renderTrace();
+        if (account) {
+            if (active === chat) {
+                renderMessages();
+                renderTrace();
+            }
+            renderComposer();
+            persist();
         }
-        renderComposer();
-        persist();
     }
 }
 
@@ -583,12 +700,9 @@ ui.prompt.addEventListener("keydown", event => {
     }
 });
 ui.stop.addEventListener("click", () => pending?.controller.abort());
-ui.persona.addEventListener("change", () => {
-    const userId = ui.persona.value;
-    selectSession(sessions.find(chat => chat.userId === userId) || createSession(userId));
-});
+ui.logout.addEventListener("click", logout);
 ui["new-chat"].addEventListener("click", () => {
-    selectSession(active.messages.length || active.draft ? createSession(active.userId, active.mode) : active);
+    selectSession(active.messages.length || active.draft ? createSession(active.mode) : active);
     ui.prompt.focus();
 });
 ui["open-sessions"].addEventListener("click", event => openDrawer("sessions", event.currentTarget));
@@ -602,7 +716,17 @@ for (const [cutoff, panel] of [[650, "sessions"], [970, "details"]]) {
     });
 }
 ui.refresh.addEventListener("click", checkServices);
-window.addEventListener("pagehide", persist);
+window.addEventListener("focus", restoreVisibleWorkspace);
+document.addEventListener("visibilitychange", () => {
+    if (document.hidden) ui.workspace.hidden = true;
+    else restoreVisibleWorkspace();
+});
+window.addEventListener("pagehide", () => {
+    persist();
+    ui.workspace.hidden = true;
+});
+window.addEventListener("pageshow", event => {
+    if (event.persisted) window.location.reload();
+});
 
-selectSession(active || createSession("U1001"));
-checkServices();
+initializeWorkspace();
