@@ -12,6 +12,7 @@ import com.enterprise.copilot.security.RateLimitExceededException;
 import com.enterprise.copilot.security.RedisRateLimiter;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -60,9 +61,10 @@ class LangGraphBridgeServiceTest {
         var requests = new ChatRequestSupport(logs, limiter, new PromptGuardrailService(), "sk-placeholder");
         var auth = new LangGraphInternalAuth("workflow-test-token");
         var bridge = new LangGraphBridgeService(requests, knowledge, auth, client.build());
+        var meters = new SimpleMeterRegistry();
         mvc = MockMvcBuilders.standaloneSetup(
-                        new ChatController(mock(CopilotChatService.class), mock(RedisChatMemory.class), null, bridge),
-                        new InternalBizController(auth, tools, knowledge, tickets))
+                        new ChatController(mock(CopilotChatService.class), mock(RedisChatMemory.class), null, bridge, meters),
+                        new InternalBizController(auth, tools, knowledge, tickets, meters))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 

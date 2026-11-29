@@ -7,6 +7,8 @@ import com.enterprise.copilot.service.AfterSalesTicketService;
 import com.enterprise.copilot.service.AfterSalesTicketService.TicketResult;
 import com.enterprise.copilot.service.KnowledgeBaseService;
 import com.enterprise.copilot.tools.CustomerServiceTools;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 
 @RestController
 @RequestMapping("/api/internal")
@@ -35,6 +38,7 @@ public class InternalBizController {
     private final CustomerServiceTools customerTools;
     private final KnowledgeBaseService knowledge;
     private final AfterSalesTicketService tickets;
+    private final MeterRegistry meters;
 
     @GetMapping("/orders")
     public Result<List<WorkflowOrder>> listOrders(
@@ -48,9 +52,17 @@ public class InternalBizController {
     public Result<TicketResult> createTicket(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @Valid @RequestBody InternalTicketRequest request) {
-        auth.validate(authorization);
-        return Result.success(tickets.createWorkflowTicket(
-                request.userId(), request.orderNo(), request.ticketType(), request.reason().strip()));
+        var sample = Timer.start(meters);
+        String outcome = "error";
+        try {
+            auth.validate(authorization);
+            var result = tickets.createWorkflowTicket(
+                    request.userId(), request.orderNo(), request.ticketType(), request.reason().strip());
+            outcome = result.status().name().toLowerCase(Locale.ROOT);
+            return Result.success(result);
+        } finally {
+            sample.stop(meters.timer("copilot.ticket.create", "outcome", outcome));
+        }
     }
 
     private WorkflowOrder workflowOrder(BizOrder order) {

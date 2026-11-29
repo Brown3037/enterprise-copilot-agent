@@ -20,6 +20,7 @@ import com.enterprise.copilot.service.KnowledgeBaseService;
 import com.enterprise.copilot.service.LangGraphBridgeService;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -91,7 +92,7 @@ class MultiAgentWorkflowTest {
         var orchestrator = new MultiAgentOrchestratorService(new PlannerAgent(model),
                 new ExecutorAgent(model, customerTools, json), new CriticAgent(model), chat, knowledge, memory, requests);
         mvc = MockMvcBuilders.standaloneSetup(new ChatController(chat, memory, orchestrator,
-                        mock(LangGraphBridgeService.class)))
+                        mock(LangGraphBridgeService.class), new SimpleMeterRegistry()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
 
         when(memory.openTurn("U1001:phase7")).thenReturn(turn);

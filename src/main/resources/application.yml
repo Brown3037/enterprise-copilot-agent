@@ -69,6 +69,31 @@ mybatis-plus:
     db-config:
       id-type: auto
 
+management:
+  endpoints:
+    access:
+      default: none
+    web:
+      discovery:
+        enabled: false
+      exposure:
+        include: health,metrics,prometheus
+  endpoint:
+    health:
+      access: read-only
+      show-components: never
+      show-details: never
+    metrics:
+      access: read-only
+    prometheus:
+      access: read-only
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "http.server.requests": true
+        "copilot.ticket.create": true
+        "copilot.chat.sse.first.payload": true
+
 copilot:
   security:
     customer-1001-password: ${COPILOT_CUSTOMER_1001_PASSWORD:}

@@ -2,6 +2,7 @@ package com.enterprise.copilot.security;
 
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -21,6 +22,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.MvcRequestMatcher;
 import org.springframework.security.web.util.matcher.AnyRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.web.servlet.handler.HandlerMappingIntrospector;
 
 @Configuration(proxyBeanMethods = false)
@@ -51,16 +53,21 @@ public class SpringSecurityConfig {
     @Bean
     @Order(2)
     SecurityFilterChain workbench(HttpSecurity http, HandlerMappingIntrospector mvc) throws Exception {
-        var api = new MvcRequestMatcher.Builder(mvc).pattern("/api/**");
+        var paths = new MvcRequestMatcher.Builder(mvc);
+        var apiOrActuator = new OrRequestMatcher(paths.pattern("/api/**"), paths.pattern("/actuator/**"),
+                EndpointRequest.toAnyEndpoint());
         return http
                 .requestCache(AbstractHttpConfigurer::disable)
                 .exceptionHandling(exceptions -> exceptions
-                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), api)
+                        .defaultAuthenticationEntryPointFor(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), apiOrActuator)
                         .defaultAuthenticationEntryPointFor(new LoginUrlAuthenticationEntryPoint("/login"),
                                 AnyRequestMatcher.INSTANCE))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/health/check").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/health/check", "/actuator/health")
+                        .permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**",
+                                "/actuator/prometheus").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.GET, "/api/metrics/summary").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.POST, "/api/knowledge/reload").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.GET, "/api/tickets/pending").hasRole(SUPPORT)
@@ -71,7 +78,7 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/chat", "/api/chat/stream",
                                 "/api/chat/multi-agent", "/api/chat/langgraph").hasAnyRole(CUSTOMER, SUPPORT)
                         .requestMatchers(HttpMethod.DELETE, "/api/chat/memory/{sessionId}").hasAnyRole(CUSTOMER, SUPPORT)
-                        .requestMatchers(api).denyAll()
+                        .requestMatchers(apiOrActuator).denyAll()
                         .anyRequest().authenticated())
                 .formLogin(login -> login.defaultSuccessUrl("/", true).permitAll())
                 .build();
