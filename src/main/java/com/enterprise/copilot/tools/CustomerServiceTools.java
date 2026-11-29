@@ -113,6 +113,9 @@ public class CustomerServiceTools {
         if (normalizedType == null || !TICKET_TYPES.contains(normalizedType)) {
             return "创建工单失败：工单类型仅支持 REFUND、EXCHANGE 或 COMPLAINT。";
         }
+        if (!ToolTraceContext.allowsTicketSubmission(context, number, normalizedType)) {
+            return "创建工单失败：请在本轮消息中明确指定订单并要求提交相应的售后申请。";
+        }
         String detail = boundedText(reason, 255);
         if (detail == null) {
             return "创建工单失败：请提供具体原因（最多 255 个字符）。";

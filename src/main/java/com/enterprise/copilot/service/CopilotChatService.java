@@ -29,7 +29,7 @@ public class CopilotChatService {
 
     public String chatSync(ChatRequest request) {
         long startedAt = System.nanoTime();
-        ToolTraceContext trace = new ToolTraceContext(request.getUserId());
+        ToolTraceContext trace = new ToolTraceContext(request.getUserId(), request.getMessage());
         String reply = null;
         RuntimeException failure = null;
         try {
@@ -55,7 +55,7 @@ public class CopilotChatService {
 
     public Flux<String> chatStream(ChatRequest request) {
         return Flux.usingWhen(
-                Mono.fromSupplier(() -> new StreamAudit(request.getUserId())),
+                Mono.fromSupplier(() -> new StreamAudit(request)),
                 audit -> Flux.defer(() -> {
                             requests.check(request);
                             var prompt = preparePrompt(request, audit.trace);
@@ -103,8 +103,8 @@ public class CopilotChatService {
         private final StringBuilder reply = new StringBuilder();
         private final ToolTraceContext trace;
 
-        private StreamAudit(String userId) {
-            trace = new ToolTraceContext(userId);
+        private StreamAudit(ChatRequest request) {
+            trace = new ToolTraceContext(request.getUserId(), request.getMessage());
         }
     }
 }

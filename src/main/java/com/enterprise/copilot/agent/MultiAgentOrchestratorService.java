@@ -37,7 +37,7 @@ public class MultiAgentOrchestratorService {
 
     public MultiAgentResponse processWithMultiAgent(ChatRequest request) {
         long startedAt = System.nanoTime();
-        ToolTraceContext trace = new ToolTraceContext(request.getUserId());
+        ToolTraceContext trace = new ToolTraceContext(request.getUserId(), request.getMessage());
         String reply = null;
         RuntimeException failure = null;
         try {
