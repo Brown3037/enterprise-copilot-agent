@@ -62,7 +62,7 @@ function tally(cases) {
     };
 }
 
-function loopbackUrl(setting, fallback) {
+export function loopbackUrl(setting, fallback) {
     const url = new URL(process.env[setting] || fallback);
     const allowed = ["127.0.0.1", "localhost", "[::1]"];
     if (url.protocol !== "http:" || !allowed.includes(url.hostname) || url.username || url.password) {
@@ -71,7 +71,7 @@ function loopbackUrl(setting, fallback) {
     return url.origin;
 }
 
-function mysqlClient() {
+export function mysqlClient() {
     const host = process.env.EVAL_MYSQL_HOST || "127.0.0.1";
     const user = process.env.EVAL_MYSQL_USER;
     const database = process.env.EVAL_MYSQL_DATABASE || "enterprise_copilot";
@@ -92,7 +92,7 @@ function sqlText(value) {
     return "CONVERT(UNHEX('" + Buffer.from(value, "utf8").toString("hex") + "') USING utf8mb4)";
 }
 
-function materialize(test, mode) {
+export function materialize(test, mode) {
     const orderNo = "ORD-EVAL-" + modes[mode].prefix + "-" + test.id;
     return {
         orderNo,
@@ -121,7 +121,7 @@ function validateCases(cases) {
     }
 }
 
-function seed(mysql, cases) {
+export function seed(mysql, cases) {
     const existing = mysql("SELECT (SELECT COUNT(*) FROM service_ticket) + " +
         "(SELECT COUNT(*) FROM biz_order WHERE order_no LIKE 'ORD-EVAL-%');");
     if (existing !== "0") throw new Error("Use a fresh isolated evaluation database with no tickets or evaluation orders");
@@ -137,26 +137,26 @@ function seed(mysql, cases) {
     mysql("INSERT INTO biz_order (order_no, user_id, product_name, amount, status) VALUES\n" + values.join(",\n") + ";");
 }
 
-function lastTicketId(mysql) {
+export function lastTicketId(mysql) {
     const id = mysql("SELECT COALESCE(MAX(id), 0) FROM service_ticket;");
     if (!/^\d+$/.test(id)) throw new Error("Invalid ticket watermark");
     return id;
 }
 
-function newTickets(mysql, after) {
+export function newTickets(mysql, after) {
     const lines = mysql("SELECT JSON_OBJECT('orderNo', order_no, 'userId', user_id, 'ticketType', ticket_type, " +
         "'status', status) FROM service_ticket WHERE id > " + after + " ORDER BY id;");
     return lines ? lines.split(/\r?\n/).map((line) => JSON.parse(line)) : [];
 }
 
-async function authenticate(base, user) {
+export async function authenticate(base, user, { timeoutMs: chatTimeoutMs = timeoutMs } = {}) {
     const password = process.env["COPILOT_CUSTOMER_" + user.slice(1) + "_PASSWORD"];
     if (!password) throw new Error("Provide the application password for " + user);
     let session = "";
-    async function request(path, options = {}) {
+    async function request(path, options = {}, requestTimeoutMs = timeoutMs) {
         const response = await fetch(base + path, {
             ...options, headers: { ...(session ? { Cookie: session } : {}), ...options.headers },
-            redirect: "manual", signal: AbortSignal.timeout(timeoutMs),
+            redirect: "manual", signal: AbortSignal.timeout(requestTimeoutMs),
         });
         for (const header of response.headers.getSetCookie()) {
             const entry = header.split(";")[0];
@@ -177,14 +177,14 @@ async function authenticate(base, user) {
     if (!status.ok || identity?.userId !== user || !identity.csrfHeader || !identity.csrfToken) {
         throw new Error("Authentication failed for " + user);
     }
-    return async (mode, message) => {
+    return async (mode, message, sessionId = "eval-" + randomUUID()) => {
         const start = performance.now();
         const response = await request(modes[mode].path, {
             method: "POST", headers: {
                 "Content-Type": "application/json", [identity.csrfHeader]: identity.csrfToken,
             },
-            body: JSON.stringify({ sessionId: "eval-" + randomUUID(), message }),
-        });
+            body: JSON.stringify({ sessionId, message }),
+        }, chatTimeoutMs);
         const raw = await response.text();
         const latencyMs = performance.now() - start;
         let body;
@@ -195,7 +195,11 @@ async function authenticate(base, user) {
         }
         const reply = mode === "multi" ? body?.data?.finalReply : body?.data;
         const requestOk = response.status === 200 && body?.code === 200 && typeof reply === "string" && reply.trim() !== "";
-        return { status: response.status, latencyMs, requestOk, reply: requestOk ? reply : "", reflection: body?.data?.reflectionTriggered === true };
+        return {
+            status: response.status, latencyMs, requestOk, reply: requestOk ? reply : "",
+            reflection: body?.data?.reflectionTriggered === true,
+            ...(typeof body?.data?.toolsInvoked === "string" ? { tools: body.data.toolsInvoked } : {}),
+        };
     };
 }
 
