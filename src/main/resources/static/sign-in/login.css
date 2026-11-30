@@ -1,0 +1,121 @@
+:root {
+    color-scheme: light;
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #182c23;
+    background-color: #f0f2eb;
+    font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body {
+    min-height: 100vh;
+    min-height: 100svh;
+    margin: 0;
+    padding: clamp(24px, 5vw, 80px);
+    display: grid;
+    place-items: center;
+    background: radial-gradient(ellipse at 12% 85%, #dfe6d9 0, transparent 54%), #f2f3ed;
+}
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible { outline: 3px solid #639751; outline-offset: 4px; }
+.entry {
+    width: min(1120px, 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: clamp(570px, 76vh, 700px);
+    background: #fffefa;
+    border: 1px solid #d5dcd1;
+    border-radius: 24px;
+    overflow: hidden;
+    box-shadow: 0 24px 80px -36px #243c2e55;
+}
+.cover {
+    padding: clamp(32px, 4vw, 55px);
+    background: #173525 url("folds.jpg") center center / cover no-repeat;
+    color: #fffef0;
+}
+.brand { display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 650; letter-spacing: -.055em; }
+.mark {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2px;
+    width: 34px;
+    height: 34px;
+    padding: 8px;
+    border-radius: 9px;
+    background: #d4eea4;
+}
+.mark i { background: #203c2e; border-radius: 50% 50% 2px 50%; }
+.mark i:nth-child(2) { rotate: 90deg; }
+.mark i:nth-child(3) { rotate: -90deg; }
+.mark i:nth-child(4) { rotate: 180deg; }
+.cover-caption { margin-top: clamp(38px, 7vh, 70px); text-shadow: 0 2px 18px #12261dcc; }
+.cover-caption p { margin: 0 0 12px; font-weight: 600; font-size: clamp(28px, 2.7vw, 38px); letter-spacing: .015em; }
+.cover-caption span { color: #e3e9da; font-size: 14px; line-height: 1.6; }
+.form-panel { display: grid; align-items: center; justify-items: center; padding: 48px clamp(36px, 5vw, 74px); }
+.form-content { width: 100%; max-width: 350px; }
+h1 { margin: 0; font-size: clamp(29px, 2.7vw, 40px); font-weight: 650; line-height: 1.4; letter-spacing: -.045em; }
+.intro { margin: 10px 0 33px; font-size: 15px; line-height: 1.65; color: #5b675e; }
+.notice { margin: -12px 0 20px; padding: 11px 14px; background: #eaf2df; color: #2c5835; border-radius: 8px; line-height: 1.6; font-size: 14px; }
+.notice.error { background: #faeae5; color: #8a3829; }
+label { display: block; margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.field {
+    display: flex;
+    align-items: center;
+    padding-left: 14px;
+    min-height: 50px;
+    margin-bottom: 22px;
+    border: 1px solid #bdc8bb;
+    border-radius: 9px;
+    background: white;
+    color: #657666;
+}
+.field:focus-within { border-color: #3d724f; box-shadow: 0 0 0 3px #e4eddd; }
+svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.65; }
+.field input {
+    flex: 1;
+    width: 0;
+    min-width: 0;
+    height: 48px;
+    border: 0;
+    outline: 0;
+    border-radius: 9px;
+    padding: 0 12px;
+    background: transparent;
+    color: #203426;
+    font-size: 16px;
+}
+input::placeholder { color: #747e75; font-size: 14px; }
+input::-ms-reveal { display: none; }
+.reveal {
+    display: grid; place-items: center; width: 44px; height: 44px; margin-right: 2px;
+    padding: 0; color: #627465; background: transparent; border: 0; border-radius: 7px;
+}
+.reveal[hidden], .reveal[aria-pressed="false"] .slash { display: none; }
+.reveal:hover { color: #254d35; background: #eff3ed; }
+.submit {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
+    width: 100%; min-height: 50px; margin: 8px 0 0; padding: 10px 16px;
+    border: 0; border-radius: 9px; color: #fff; background: #254f39; font-weight: 600;
+}
+.submit:hover { background: #193e2a; }
+.submit:active { background: #142f21; }
+.account-help { margin: 24px 0 0; text-align: center; color: #647067; font-size: 13px; line-height: 1.6; }
+@media (max-width: 720px) {
+    body { padding: 16px; }
+    .entry { grid-template-columns: 1fr; width: min(470px, 100%); min-height: auto; border-radius: 18px; }
+    .cover { padding: 24px 28px; background-position: center 28%; background-image: linear-gradient(90deg, #102b1ed9, transparent 88%), url("folds.jpg"); }
+    .brand { font-size: 20px; gap: 9px; }
+    .mark { width: 29px; height: 29px; padding: 7px; }
+    .cover-caption { margin-top: 17px; }
+    .cover-caption p { margin: 0; font-size: 22px; }
+    .cover-caption span { display: none; }
+    .form-panel { padding: 31px clamp(22px, 6vw, 38px) 32px; }
+    .intro { margin: 7px 0 24px; }
+    .field { margin-bottom: 18px; }
+}
+@media (forced-colors: active) {
+    .submit, .mark { border: 1px solid ButtonText; }
+    .field:focus-within { outline: 2px solid Highlight; }
+}

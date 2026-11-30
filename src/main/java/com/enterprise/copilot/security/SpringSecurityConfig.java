@@ -64,6 +64,7 @@ public class SpringSecurityConfig {
                                 AnyRequestMatcher.INSTANCE))
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/sign-in/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/health/check", "/actuator/health")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**",
@@ -80,7 +81,7 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.DELETE, "/api/chat/memory/{sessionId}").hasAnyRole(CUSTOMER, SUPPORT)
                         .requestMatchers(apiOrActuator).denyAll()
                         .anyRequest().authenticated())
-                .formLogin(login -> login.defaultSuccessUrl("/", true).permitAll())
+                .formLogin(login -> login.loginPage("/login").defaultSuccessUrl("/", true).permitAll())
                 .build();
     }
 
