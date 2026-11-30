@@ -11,6 +11,7 @@ import com.enterprise.copilot.controller.KnowledgeController;
 import com.enterprise.copilot.controller.MetricsController;
 import com.enterprise.copilot.controller.NotificationController;
 import com.enterprise.copilot.controller.TicketReviewController;
+import com.enterprise.copilot.controller.TicketSubmissionController;
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.mapper.ChatAuditLogMapper;
 import com.enterprise.copilot.memory.RedisChatMemory;
@@ -72,7 +73,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @ContextConfiguration(classes = {SpringSecurityConfig.class, AuthController.class, ChatController.class,
         HealthController.class, KnowledgeController.class, MetricsController.class, InternalBizController.class,
-        NotificationController.class, TicketReviewController.class,
+        NotificationController.class, TicketReviewController.class, TicketSubmissionController.class,
         LangGraphInternalAuth.class, GlobalExceptionHandler.class, SimpleMeterRegistry.class})
 class RbacSecurityTest {
 
@@ -258,6 +259,41 @@ class RbacSecurityTest {
                 .andExpect(jsonPath("$.data.reviewerId").value("S1001"));
         verify(ticketReviews).review("TKT-20261129-1234", "S1001", TicketReviewService.Decision.REJECTED,
                 "Policy does not apply");
+    }
+
+    @Test
+    void confirmationRequiresACustomerCsrfAndValidFieldsAndUsesTheAuthenticatedIdentity() throws Exception {
+        var customer = login("U1001", "customer-one-test", "CUSTOMER");
+        var support = login("S1001", "support-test", "SUPPORT");
+        String path = "/api/tickets/confirm";
+        String confirmation = """
+                {"orderNo":"ord-2026001","ticketType":"REFUND","reason":" Cancelled ","userId":"U1002"}
+                """;
+        mvc.perform(post(path).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post(path).session(customer.session()).contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isForbidden());
+        mvc.perform(support.withCsrf(post(path)).contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isForbidden());
+        mvc.perform(customer.withCsrf(post(path)).contentType(MediaType.APPLICATION_JSON)
+                        .content(confirmation.replace(" Cancelled ", " ")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(customer.withCsrf(post(path)).contentType(MediaType.APPLICATION_JSON)
+                        .content(confirmation.replace("REFUND", "UNKNOWN")))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(tickets);
+
+        when(tickets.createConfirmedTicket("U1001", "ORD-2026001", "REFUND", "Cancelled"))
+                .thenReturn(new AfterSalesTicketService.TicketResult(
+                        AfterSalesTicketService.TicketStatus.CREATED, "TKT-CONFIRMED", "Created"));
+        var created = meters.timer("copilot.ticket.confirmed.submit", "outcome", "created");
+        long before = created.count();
+        mvc.perform(customer.withCsrf(post(path)).contentType(MediaType.APPLICATION_JSON).content(confirmation))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("CREATED"))
+                .andExpect(jsonPath("$.data.ticketNo").value("TKT-CONFIRMED"));
+        verify(tickets).createConfirmedTicket("U1001", "ORD-2026001", "REFUND", "Cancelled");
+        assertThat(created.count()).isEqualTo(before + 1);
     }
 
     @Test

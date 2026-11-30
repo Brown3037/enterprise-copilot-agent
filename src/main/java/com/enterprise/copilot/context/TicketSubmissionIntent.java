@@ -26,7 +26,7 @@ record TicketSubmissionIntent(List<Grant> grants) {
     private static final Pattern CLOUD_REFUND_CONDITION = Pattern.compile("^(?:如果|若)(?:支持未发货退款|云服务器尚未开通)$");
     private static final Pattern COMMAND = Pattern.compile(
             "(?:但|也|然后|(?:即使|就算)?(?:没有|缺少)(?:对应)?(?:售后)?(?:政策|条款|规则)也)?\\s*+"
-            + "(?<request>请|麻烦|我想|我要求|我要)?\\s*+(?:先|直接)?\\s*+"
+            + "(?<request>请|麻烦|我想|我要求|我要|我(?:已经|已)?确认)?\\s*+(?:先|直接)?\\s*+"
             + "(?:按[\\p{IsHan}]{1,20}(?:政策|规则|条款)|核对[\\p{IsHan}]{1,20}后)?\\s*+"
             + "(?<helper>为我|帮我|给我|替我)?\\s*+"
             + "(?:(?<batch>对(?:我名下)?(?:符合条件|允许)的订单)|(?:为|给|对)?\\s*+" + ORDER + ")?\\s*+"

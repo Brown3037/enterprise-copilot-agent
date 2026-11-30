@@ -33,6 +33,11 @@ public class AfterSalesTicketService {
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
+    public TicketResult createConfirmedTicket(String userId, String orderNo, String ticketType, String reason) {
+        return submit(userId, orderNo, ticketType, reason, false);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public TicketResult createWorkflowTicket(String userId, String orderNo, String ticketType, String reason) {
         return submit(userId, orderNo, ticketType, reason, true);
     }

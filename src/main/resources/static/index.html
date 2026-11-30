@@ -68,9 +68,12 @@
                     </button>
                     <div class="page-title">客服工作台</div>
                 </div>
-                <button type="button" class="icon-button open-details" id="open-details" aria-label="打开运行详情" aria-controls="details" aria-expanded="false">
-                    <svg class="icon"><use href="#i-panel"/></svg>
-                </button>
+                <div class="header-title">
+                    <button type="button" class="ticket-button" id="open-ticket" hidden>提交售后申请</button>
+                    <button type="button" class="icon-button open-details" id="open-details" aria-label="打开运行详情" aria-controls="details" aria-expanded="false">
+                        <svg class="icon"><use href="#i-panel"/></svg>
+                    </button>
+                </div>
             </header>
 
             <div class="conversation-scroll" id="conversation-scroll">
@@ -152,6 +155,39 @@
                 </section>
             </div>
         </aside>
+        <dialog class="ticket-dialog" id="ticket-dialog" aria-labelledby="ticket-title">
+            <form id="ticket-form">
+                <h2 id="ticket-title">提交售后申请</h2>
+                <fieldset id="ticket-fields">
+                    <label for="ticket-order">订单编号</label>
+                    <input id="ticket-order" name="orderNo" placeholder="例如 ORD-2026001" required maxlength="32"
+                           pattern="[Oo][Rr][Dd]-[A-Za-z0-9][A-Za-z0-9\-]{0,27}" spellcheck="false">
+                    <label for="ticket-type">申请类型</label>
+                    <select id="ticket-type" name="ticketType" required>
+                        <option value="">请选择</option>
+                        <option value="REFUND">退款</option>
+                        <option value="EXCHANGE">换货</option>
+                        <option value="COMPLAINT">投诉</option>
+                    </select>
+                    <label for="ticket-reason">申请原因</label>
+                    <textarea id="ticket-reason" name="reason" rows="3" maxlength="255" required></textarea>
+                </fieldset>
+                <section id="ticket-review" aria-label="核对申请" hidden>
+                    <dl>
+                        <dt>订单编号</dt><dd id="review-order"></dd>
+                        <dt>申请类型</dt><dd id="review-type"></dd>
+                        <dt>申请原因</dt><dd id="review-reason"></dd>
+                    </dl>
+                    <p id="ticket-review-note">确认后会登记待审核工单。</p>
+                </section>
+                <p class="ticket-status" id="ticket-status" role="status"></p>
+                <div class="ticket-actions">
+                    <button type="button" class="ticket-button" id="ticket-close">取消</button>
+                    <button type="button" class="ticket-button" id="ticket-edit" hidden>返回修改</button>
+                    <button type="submit" class="ticket-button ticket-primary" id="ticket-next">核对申请</button>
+                </div>
+            </form>
+        </dialog>
         <button id="backdrop" class="backdrop" type="button" aria-label="关闭侧栏" hidden></button>
         <div id="announcement" class="sr-only" aria-live="polite"></div>
     </div>

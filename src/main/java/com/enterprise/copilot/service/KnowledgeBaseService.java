@@ -101,7 +101,7 @@ public class KnowledgeBaseService {
         Rule rule = matching.get();
         return switch (rule.decision()) {
             case ALLOW -> Optional.empty();
-            case REVIEW -> Optional.of("申请条件需人工核验。依据 " + citation(rule.document().getMetadata())
+            case REVIEW -> Optional.of("申请条件需人工核验，请携带订单号联系人工客服。依据 " + citation(rule.document().getMetadata())
                     + " " + rule.document().getText());
             case DENY -> Optional.of("当前政策不支持该自助申请。依据 " + citation(rule.document().getMetadata())
                     + " " + rule.document().getText());

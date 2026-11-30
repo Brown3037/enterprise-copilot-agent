@@ -136,6 +136,24 @@ button, select { -webkit-tap-highlight-color: transparent; }
 }
 .icon-button:hover { background: #e9eee5; color: var(--ink); }
 .open-sessions, .open-details, .drawer-close { display: none; }
+.ticket-button { border: 1px solid #cddacf; border-radius: 8px; padding: 7px 11px; background: #fff; color: #2c563c; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.ticket-button:hover:not(:disabled) { background: #edf3e9; }
+.ticket-button:disabled { opacity: .65; }
+.ticket-primary { background: #2c563c; border-color: #2c563c; color: #fff; }
+.ticket-primary:hover:not(:disabled) { background: #386a4a; }
+.ticket-dialog { width: min(100% - 32px, 440px); max-height: calc(100dvh - 32px); padding: 21px; border: 1px solid var(--line); border-radius: 15px; background: var(--paper); color: var(--ink); }
+.ticket-dialog::backdrop { background: #23352a80; }
+.ticket-dialog h2 { margin: 0 0 15px; font-size: 19px; }
+.ticket-dialog fieldset { display: grid; gap: 6px; margin: 0; padding: 0; min-width: 0; border: 0; }
+.ticket-dialog label, .ticket-dialog dt { font-size: 13px; font-weight: 650; }
+.ticket-dialog input, .ticket-dialog select, .ticket-dialog textarea { width: 100%; margin-bottom: 6px; padding: 8px; border: 1px solid #cddacf; border-radius: 7px; background: #fff; color: var(--ink); font: inherit; }
+.ticket-dialog textarea { resize: vertical; }
+.ticket-dialog dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 14px; margin: 0; }
+.ticket-dialog dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ticket-dialog p { margin: 12px 0; font-size: 13px; line-height: 1.55; }
+.ticket-dialog .ticket-status:empty { margin: 0; }
+.ticket-status[data-outcome="error"], .ticket-status[data-outcome="rejected"] { color: #872e25; }
+.ticket-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 15px; }
 .conversation-scroll { min-height: 0; overflow: auto; flex: 1 1 auto; scrollbar-width: thin; scrollbar-color: #cad6c9 transparent; overscroll-behavior: contain; }
 .content-width { width: min(100% - 64px, 800px); margin-inline: auto; }
 .welcome { padding: clamp(30px, 6.6vh, 76px) 0 25px; }

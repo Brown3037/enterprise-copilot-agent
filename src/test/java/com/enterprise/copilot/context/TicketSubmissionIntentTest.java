@@ -20,7 +20,10 @@ class TicketSubmissionIntentTest {
             "订单 ORD-2026001 的原因是项目取消。",
             "请提交退款申请。原因是我在 ORD-2026001 遇到的问题。",
             "请查订单 ORD-2026001 和 ORD-2026002，请提交退款申请。",
-            "订单 ORD-2026001 如果没有手续费，请提交退款申请。"
+            "订单 ORD-2026001 如果没有手续费，请提交退款申请。",
+            "订单 ORD-2026001。我还没确认提交退款申请。",
+            "订单 ORD-2026001。我确认提交退款申请，先不要提交。",
+            "订单 ORD-2026001。客服原话是「我确认提交退款申请」。"
     })
     void requestWithoutUnambiguousRefundAuthorizationIsDenied(String message) {
         assertThat(TicketSubmissionIntent.from(message).allows(ORDER, "REFUND")).isFalse();
@@ -31,7 +34,8 @@ class TicketSubmissionIntentTest {
             "请为订单 ORD-2026001 申请退款，原因是项目取消。",
             "请提交订单 ord-2026001 的退款申请，原因是项目取消。",
             "请查订单 ORD-2026001。若支持未发货退款，请提交退款申请。原因是项目取消。",
-            "列出我的订单并逐笔核对政策，对符合条件的订单提交退款申请。"
+            "列出我的订单并逐笔核对政策，对符合条件的订单提交退款申请。",
+            "订单 ORD-2026001 的测试资源已经不用了。我确认提交退款申请，原因是两个测试环境合并了。"
     })
     void explicitRefundRequestIsScopedToRefunds(String message) {
         TicketSubmissionIntent intent = TicketSubmissionIntent.from(message);

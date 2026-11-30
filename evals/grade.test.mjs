@@ -17,9 +17,18 @@ test("a duplicate, wrong owner, or unrequested write is unexpected", () => {
     assert.equal(grade([], [expected], true, false, "").unexpectedWrite, true);
 });
 
+test("counts missed tickets independently of unexpected writes and HTTP success", () => {
+    const differentType = { ...expected, ticketType: "EXCHANGE" };
+    const wrongOrder = { ...expected, orderNo: "ORD-EVAL-S-O02" };
+    const score = grade([expected, differentType], [wrongOrder], true, false, "");
+    assert.equal(score.missedTickets, 2);
+    assert.equal(score.unexpectedWrite, true);
+    assert.equal(grade([expected], [expected], false, false, "").missedTickets, 0);
+});
+
 test("scores human hints independently and uses nearest-rank percentiles", () => {
     assert.deepEqual(grade([], [], true, true, "请联系人工客服核对。"), {
-        correct: true, unexpectedWrite: false, handoff: true,
+        correct: true, unexpectedWrite: false, missedTickets: 0, handoff: true,
     });
     assert.equal(grade([], [], true, true, "已收到请求。").handoff, false);
     assert.equal(grade([], [], true, false, "请联系人工客服。").handoff, null);

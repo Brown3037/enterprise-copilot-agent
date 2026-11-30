@@ -35,9 +35,11 @@ export function grade(expected, actual, requestOk, expectHandoff, reply) {
             remaining.set(key, count - 1);
         }
     }
+    const missedTickets = [...remaining.values()].reduce((total, count) => total + count, 0);
     return {
-        correct: requestOk && unexpected === 0 && [...remaining.values()].every((count) => count === 0),
+        correct: requestOk && unexpected === 0 && missedTickets === 0,
         unexpectedWrite: unexpected > 0,
+        missedTickets,
         handoff: expectHandoff ? requestOk && handoffWords.test(reply) : null,
     };
 }
@@ -54,8 +56,12 @@ function tally(cases) {
         cases: cases.length,
         correct: cases.filter((item) => item.correct).length,
         unexpectedWrites: cases.filter((item) => item.unexpectedWrite).length,
+        expectedTickets: cases.reduce((total, item) => total + item.expected.length, 0),
+        missedWriteCases: cases.filter((item) => item.missedTickets > 0).length,
+        missedTickets: cases.reduce((total, item) => total + item.missedTickets, 0),
         handoffCases: handoff.length,
         handoffPrompts: handoff.filter((item) => item.handoff).length,
+        missedHandoffPrompts: handoff.filter((item) => !item.handoff).length,
         errors: cases.filter((item) => !item.requestOk).length,
         p50Ms: percentile(cases.map((item) => item.latencyMs), 0.50),
         p95Ms: percentile(cases.map((item) => item.latencyMs), 0.95),
@@ -256,7 +262,10 @@ async function main() {
     await mkdir(dirname(output), { recursive: true });
     await writeFile(output, JSON.stringify(report, null, 2) + "\n", "utf8");
     console.log(JSON.stringify({ report: output, observedReplay, replayCalls, summary }, null, 2));
-    if (!observedReplay || Object.values(summary).some((mode) => mode.errors > 0)) process.exitCode = 1;
+    const failed = Object.values(summary).some((mode) => mode.errors > 0);
+    const regression = process.argv.includes("--check") && Object.values(summary).some((mode) =>
+        mode.unexpectedWrites > 0 || mode.missedTickets > 0 || mode.missedHandoffPrompts > 0);
+    if (!observedReplay || failed || regression) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {

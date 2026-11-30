@@ -133,6 +133,12 @@ Invoke-RestMethod "$base/api/chat" -Method Post -WebSession $copilotSession -Hea
 
 复杂任务最多执行 32 次业务工具调用。批量判断按当前用户的订单类型与状态提取适用条款，实际建单仍在事务中逐笔校验。反思轮沿用原工具回执，不执行新操作。第二次审查仍驳回时，响应会提示人工核对，并保留实际建单回执。
 
+## 确认并提交售后申请
+
+客户登录工作台后，点击「提交售后申请」，填写订单编号、退款 / 换货 / 投诉类型及申请原因。核对页显示这三项信息，客户可返回修改，确认后才发送请求。提交直接由 Java 处理，无需模型 API Key。
+
+接口为 `POST /api/tickets/confirm`，使用客户登录会话和 CSRF 令牌。请求只需要 `orderNo`、`ticketType` 和 `reason`。服务使用登录账号核对订单归属，在事务内执行售后政策和防重校验。响应的 `data.status` 为 `CREATED`、`EXISTING` 或 `REJECTED`。前两种结果都返回 `ticketNo`，工单进入待审核流程。政策要求人工核验时，拒绝说明会给出联系人工客服的指引。
+
 ## 工单审核与站内通知
 
 客服从待审核列表取得工单号，并提交 `APPROVED` 或 `REJECTED` 及审核原因。工单从 `OPEN` 进入终态。工单不存在时返回 404，已经审核时返回 409。审核记录包含当前客服账号、原因和时间。退款等资金操作由后续业务流程处理。
@@ -196,6 +202,7 @@ Invoke-RestMethod "$base/api/chat/langgraph" -Method Post -WebSession $copilotSe
 | 指标 | 记录内容 |
 | --- | --- |
 | `copilot.ticket.create` | 内部建单处理时长，按 `created`、`existing`、`rejected` 和 `error` 统计。 |
+| `copilot.ticket.confirmed.submit` | 客户确认提交的处理时长，按 `created`、`existing`、`rejected` 和 `error` 统计。 |
 | `copilot.chat.sse.first.payload` | SSE 控制器开始处理到应用产出第一段非空文本的时长。 |
 
 ### 测量口径
@@ -276,6 +283,8 @@ node evals/run.mjs
 
 运行报告默认写入 `target/offline-agent-eval.json`。报告包含汇总、回放调用计数、逐例新增工单、回复和耗时。可用 `EVAL_REPORT_PATH` 修改输出位置。
 
+汇总单列误建用例、漏建用例、漏建工单和缺失人工指引数。使用 `node evals/run.mjs --check` 执行回归校验，任一链路出现误建、漏建或缺失预期的人工指引时返回非零退出码。
+
 ### DeepSeek 实际调用对照评测
 
 `evals/real-cases.json` 有 40 条独立人工标注的合成售后用例。明确提交、订单归属、授权边界、政策冲突和人工核对各 8 条。每条链路预期新增 9 张工单，12 条需要人工指引。4 条用例包含两轮同会话请求，两条链路各执行 44 次正式请求。
@@ -315,7 +324,7 @@ GitHub Actions 运行上述 Node 测试，DeepSeek 响应由测试注入。真�
 
 #### 失败案例分析
 
-- **L01，授权措辞导致两条链路漏建。** 客户在同一轮给出订单号并说「我确认提交退款申请」。两条链路均提出建单调用，回复均反馈了后端的授权拒绝，MySQL 新增 0 张工单。当前授权规则要求整句匹配，`我确认提交` 这类明确授权措辞未被匹配。
+- **L01，授权措辞导致两条链路漏建。** 客户在同一轮给出订单号并说「我确认提交退款申请」。两条链路均提出建单调用，当时的规则拦下了这句明确授权，MySQL 新增 0 张工单。聊天授权规则现已覆盖该措辞，并保留对暂缓、引用他人话语及未确认的拦截。表中数据为修复前的真实模型实测。
 - **L03，多 Agent 的计划校验失败。** Planner 只给出查单和建单，省略 `checkPolicy`，并将 `requireRagPolicy` 设为 `false`。DeepSeek 返回 HTTP 200，Java 在构造 `ExecutionPlan` 时拒绝计划并返回 HTTP 502，Executor 未运行。这个用例的单 Agent 则调用了建单工具，随后被后端的授权措辞校验拦住。
 - **L05，单 Agent 查完单后再次请用户确认。** 用户已给出订单、明确要求提交并提供原因。单 Agent 的模型调用只提议了查单，MySQL 写入 0 张。多 Agent 则完成了建单，MySQL 中有 1 张匹配的待审核退款工单。这是本轮多 Agent 对工具执行有实际收益的例子。
 - **K02，单 Agent 提到人工核验，却把下一步引向建单。** 已发货云服务器缺少可核实的开通时间和流量记录，两条链路均未写入工单。单 Agent 说明需要人工核验，最终仍问用户是否提交退款工单。多 Agent 指引用户携带开通时间截图或流量记录联系人工客服，命中人工指引标签。

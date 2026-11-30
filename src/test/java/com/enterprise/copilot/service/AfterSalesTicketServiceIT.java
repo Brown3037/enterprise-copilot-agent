@@ -73,6 +73,22 @@ class AfterSalesTicketServiceIT {
     }
 
     @Test
+    void confirmationCannotWriteAnUnownedOrderOrOverridePolicy() {
+        String restrictedOrder = "ORD-2026002";
+        when(knowledge.ticketRestriction(any(), eq(TICKET_TYPE))).thenReturn(Optional.of("申请条件需人工核验"));
+
+        TicketResult unowned = ticketService.createConfirmedTicket("U1002", restrictedOrder, TICKET_TYPE, "项目取消");
+        TicketResult restricted = ticketService.createConfirmedTicket(USER_ID, restrictedOrder, TICKET_TYPE, "项目取消");
+
+        assertThat(unowned.status()).isEqualTo(TicketStatus.REJECTED);
+        assertThat(unowned.message()).contains("无权操作");
+        assertThat(restricted.status()).isEqualTo(TicketStatus.REJECTED);
+        assertThat(restricted.message()).contains("需人工核验");
+        assertThat(ticketMapper.selectCount(Wrappers.<ServiceTicket>lambdaQuery()
+                .eq(ServiceTicket::getOrderNo, restrictedOrder))).isZero();
+    }
+
+    @Test
     void concurrentSubmissionsCreateOneTicketAndReturnItsNumberToAllCallers() throws Exception {
         when(knowledge.workflowManualReview(any())).thenReturn(Optional.empty());
         var firstPolicyCheck = new AtomicBoolean(true);
@@ -107,9 +123,12 @@ class AfterSalesTicketServiceIT {
         try {
             List<Future<TicketResult>> requests = new ArrayList<>();
             for (int i = 0; i < SUBMISSIONS; i++) {
+                boolean confirmed = i % 2 == 0;
                 requests.add(executor.submit(() -> {
                     start.await(WAIT_SECONDS, SECONDS);
-                    return ticketService.createWorkflowTicket(USER_ID, ORDER_NO, TICKET_TYPE, "项目取消");
+                    return confirmed
+                            ? ticketService.createConfirmedTicket(USER_ID, ORDER_NO, TICKET_TYPE, "项目取消")
+                            : ticketService.createWorkflowTicket(USER_ID, ORDER_NO, TICKET_TYPE, "项目取消");
                 }));
             }
             List<TicketResult> results = new ArrayList<>();

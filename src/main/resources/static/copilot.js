@@ -38,7 +38,10 @@ const ui = Object.fromEntries([
     "sidebar", "details", "main-panel", "new-chat", "session-list", "profile-avatar", "profile-role", "profile-user",
     "open-sessions", "open-details", "welcome", "starters", "thread", "messages", "conversation-scroll",
     "composer", "prompt", "send", "stop", "mode-hint", "trace-title", "trace-status", "trace-caption", "steps",
-    "trace-result", "refresh", "services", "backdrop", "announcement"
+    "trace-result", "refresh", "services", "backdrop", "announcement",
+    "open-ticket", "ticket-dialog", "ticket-form", "ticket-fields", "ticket-order", "ticket-type", "ticket-review",
+    "review-order", "review-type", "review-reason", "ticket-review-note", "ticket-status",
+    "ticket-close", "ticket-edit", "ticket-next"
 ].map(id => [id, $(id)]));
 
 function element(tag, className, text) {
@@ -79,6 +82,7 @@ let pending = null;
 let selectedTrace = null;
 let drawer = null;
 let drawerTrigger = null;
+let ticketToConfirm = null;
 
 function createSession(mode = "stream") {
     const chat = { id: crypto.randomUUID(), title: "新会话", mode, draft: "", messages: [] };
@@ -435,6 +439,85 @@ async function responseData(response) {
     return value.data;
 }
 
+function ticketStatus(text = "", outcome = "") {
+    ui["ticket-status"].textContent = text;
+    ui["ticket-status"].dataset.outcome = outcome;
+}
+
+function editTicket() {
+    ticketToConfirm = null;
+    ui["ticket-fields"].hidden = false;
+    ui["ticket-fields"].disabled = false;
+    ui["ticket-review"].hidden = true;
+    ui["ticket-edit"].hidden = true;
+    ui["ticket-next"].hidden = false;
+    ui["ticket-next"].textContent = "核对申请";
+    ui["ticket-close"].textContent = "取消";
+    ticketStatus();
+    if (ui["ticket-dialog"].open) ui["ticket-order"].focus();
+}
+
+async function submitTicket(event) {
+    event.preventDefault();
+    const next = ui["ticket-next"];
+    if (next.disabled || next.hidden || account?.role !== "CUSTOMER") return;
+
+    if (!ticketToConfirm) {
+        const fields = new FormData(event.currentTarget);
+        const reason = fields.get("reason").trim();
+        if (!reason) {
+            ticketStatus("请输入申请原因。", "error");
+            event.currentTarget.elements.reason.focus();
+            return;
+        }
+        ticketToConfirm = {
+            orderNo: fields.get("orderNo").toUpperCase(),
+            ticketType: fields.get("ticketType"),
+            reason,
+        };
+        ui["review-order"].textContent = ticketToConfirm.orderNo;
+        ui["review-type"].textContent = ui["ticket-type"].selectedOptions[0].textContent;
+        ui["review-reason"].textContent = reason;
+        ui["ticket-fields"].hidden = true;
+        ui["ticket-fields"].disabled = true;
+        ui["ticket-review"].hidden = false;
+        ui["ticket-review-note"].hidden = false;
+        ui["ticket-edit"].hidden = false;
+        next.textContent = "确认提交";
+        ticketStatus();
+        ui["ticket-edit"].focus();
+        return;
+    }
+
+    next.disabled = ui["ticket-edit"].disabled = ui["ticket-close"].disabled = true;
+    ticketStatus("正在提交…");
+    try {
+        const response = await fetch("/api/tickets/confirm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", [account.csrfHeader]: account.csrfToken },
+            body: JSON.stringify(ticketToConfirm),
+            signal: AbortSignal.timeout(15_000),
+        });
+        if (response.status === 401) {
+            leaveWorkspace("/login");
+            return;
+        }
+        const result = await responseData(response);
+        ui["ticket-review-note"].hidden = true;
+        next.hidden = true;
+        const rejected = result.status === "REJECTED";
+        ticketStatus(result.message, rejected ? "rejected" : "success");
+        ui["ticket-edit"].hidden = !rejected;
+        ui["ticket-close"].textContent = "关闭";
+    } catch (error) {
+        const uncertain = error.name === "TimeoutError" || error instanceof TypeError;
+        ticketStatus(uncertain ? "暂时无法确认提交结果，请重试核对工单。" : error.message, "error");
+    } finally {
+        next.disabled = ui["ticket-edit"].disabled = ui["ticket-close"].disabled = false;
+        if (next.hidden) ui["ticket-close"].focus();
+    }
+}
+
 async function loadAccount() {
     const response = await fetch("/api/auth/session", { signal: AbortSignal.timeout(6000), cache: "no-store" });
     return response.status === 401 ? null : responseData(response);
@@ -535,6 +618,7 @@ async function initializeWorkspace() {
         ui["profile-avatar"].textContent = account.userId.slice(-2);
         ui["profile-user"].textContent = account.userId;
         ui["profile-role"].textContent = account.role === "SUPPORT" ? "客服" : "客户";
+        ui["open-ticket"].hidden = account.role !== "CUSTOMER";
         selectSession(sessions.find(chat => chat.id === saved.activeId) || sessions[0] || createSession());
         ui["auth-status"].hidden = true;
         ui.workspace.hidden = document.hidden;
@@ -690,6 +774,19 @@ function closeDrawer(restoreFocus = true) {
 }
 
 ui.composer.addEventListener("submit", send);
+ui["open-ticket"].addEventListener("click", () => {
+    if (account?.role !== "CUSTOMER") return;
+    ui["ticket-form"].reset();
+    editTicket();
+    ui["ticket-dialog"].showModal();
+    ui["ticket-order"].focus();
+});
+ui["ticket-form"].addEventListener("submit", submitTicket);
+ui["ticket-edit"].addEventListener("click", editTicket);
+ui["ticket-close"].addEventListener("click", () => ui["ticket-dialog"].close());
+ui["ticket-dialog"].addEventListener("cancel", event => {
+    if (ui["ticket-next"].disabled) event.preventDefault();
+});
 ui.composer.querySelectorAll("[data-mode]").forEach(button =>
     button.addEventListener("click", () => switchMode(button.dataset.mode)));
 ui.prompt.addEventListener("input", () => { active.draft = ui.prompt.value; renderComposer(); });
