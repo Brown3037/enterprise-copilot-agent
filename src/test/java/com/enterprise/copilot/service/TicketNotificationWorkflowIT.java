@@ -10,6 +10,7 @@ import com.enterprise.copilot.notification.TicketReviewedEvent;
 import com.enterprise.copilot.service.TicketReviewService.Decision;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mybatis.spring.annotation.MapperScan;
@@ -48,6 +49,8 @@ import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -208,6 +211,45 @@ class TicketNotificationWorkflowIT {
     }
 
     @Test
+    void republishesAfterConfirmedRelayExitsBeforeCommit(@TempDir Path processDirectory) throws Exception {
+        String ticketNo = createOpenTicket();
+        reviews.review(ticketNo, REVIEWER, Decision.APPROVED, REASON);
+        String payload = jdbc.queryForObject("SELECT payload FROM ticket_notification_outbox WHERE ticket_no = ?",
+                String.class, ticketNo);
+        var event = json.readValue(payload, TicketReviewedEvent.class);
+        var deliveriesCompleted = new CountDownLatch(2);
+        doAnswer(invocation -> {
+            invocation.callRealMethod();
+            deliveriesCompleted.countDown();
+            return null;
+        }).when(notifications).store(event);
+
+        haltRelayBeforeCommit(processDirectory, event.eventId());
+
+        assertThat(jdbc.queryForMap("""
+                SELECT published_at, publish_attempts FROM ticket_notification_outbox WHERE event_id = ?
+                """, event.eventId())).containsEntry("published_at", null).containsEntry("publish_attempts", 0);
+        await().atMost(AWAIT_TIMEOUT).untilAsserted(() -> {
+            assertThat(deliveriesCompleted.getCount()).isEqualTo(1L);
+            assertThat(inboxCount(event.eventId())).isEqualTo(1L);
+        });
+
+        long recoveryStarted = System.nanoTime();
+        // MySQL may still be releasing the crashed process's row lock when the replacement first polls.
+        await().pollDelay(Duration.ZERO).atMost(AWAIT_TIMEOUT).until(outbox::publishNext);
+        assertThat(deliveriesCompleted.await(AWAIT_TIMEOUT.toSeconds(), SECONDS)).isTrue();
+        long recoveryMs = Duration.ofNanos(System.nanoTime() - recoveryStarted).toMillis();
+
+        verify(notifications, times(2)).store(event);
+        assertThat(inboxCount(event.eventId())).isEqualTo(1L);
+        assertThat(jdbc.queryForObject("""
+                SELECT COUNT(*) FROM ticket_notification_outbox
+                WHERE event_id = ? AND published_at IS NOT NULL AND publish_attempts = 1
+                """, Long.class, event.eventId())).isEqualTo(1L);
+        System.out.println("relayRecoveryMs=" + recoveryMs);
+    }
+
+    @Test
     void twoBrokerDeliveriesOfTheSameEventCreateExactlyOneNotification() throws Exception {
         var event = newEvent();
         var deliveriesCompleted = new CountDownLatch(2);
@@ -260,6 +302,31 @@ class TicketNotificationWorkflowIT {
         });
         verify(notifications, times(3)).store(event);
         assertThat(inboxCount(event.eventId())).isZero();
+    }
+
+    private void haltRelayBeforeCommit(Path processDirectory, String eventId) throws Exception {
+        Path java = Path.of(System.getProperty("java.home"), "bin", "java");
+        Path arguments = processDirectory.resolve("relay.args");
+        // An argument file also works when Maven expands the classpath beyond Windows's command-line limit.
+        String classpath = System.getProperty("java.class.path").replace("\\", "\\\\").replace("\"", "\\\"");
+        Files.writeString(arguments, "-cp\n\"" + classpath + "\"\n");
+        Path log = processDirectory.resolve("relay.log");
+        var builder = new ProcessBuilder(java.toString(), "@" + arguments, TicketNotificationRelayProcess.class.getName(),
+                MYSQL.getJdbcUrl(), MYSQL.getUsername(), RABBIT.getHost(), Integer.toString(RABBIT.getAmqpPort()),
+                RABBIT.getAdminUsername(), eventId).redirectErrorStream(true).redirectOutput(log.toFile());
+        builder.environment().put("TEST_MYSQL_PASSWORD", MYSQL.getPassword());
+        builder.environment().put("TEST_RABBITMQ_PASSWORD", RABBIT.getAdminPassword());
+        var process = builder.start();
+        try {
+            boolean exited = process.waitFor(30, SECONDS);
+            String output = Files.readString(log);
+            assertThat(exited).as("relay exit timed out: %s", output).isTrue();
+            assertThat(process.exitValue()).as("relay output: %s", output).isEqualTo(TicketNotificationRelayProcess.CRASH_EXIT_CODE);
+        } finally {
+            if (process.isAlive()) {
+                process.destroyForcibly().waitFor(5, SECONDS);
+            }
+        }
     }
 
     private String createOpenTicket() {

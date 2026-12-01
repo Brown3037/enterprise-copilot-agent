@@ -331,6 +331,14 @@ mvn -B verify
 
 `mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 验证 MySQL 并发建单、Redis Lua 限流和 RabbitMQ 通知流程，覆盖审核事务回滚、重复投递、重试和死信队列。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
 
+单独复现 RabbitMQ 确认后、MySQL 提交前发布进程退出的场景：
+
+```powershell
+mvn -B '-Dit.test=TicketNotificationWorkflowIT#republishesAfterConfirmedRelayExitsBeforeCommit' verify
+```
+
+测试让独立 JVM 执行实际 Outbox 发布逻辑。收到 RabbitMQ 确认并写入 `published_at` 后，子进程在 JDBC 提交前立即退出。测试验证发布标记和计数回滚，另一个发布器重新投递同一事件，两次消费完成后客户收件箱只有一条通知。测试报告中的 `relayRecoveryMs` 记录从接手发布到第二次消费完成的本次耗时。
+
 本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。RabbitMQ 默认连接 `127.0.0.1:5672`，可通过 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER` 和 `RABBITMQ_PASSWORD` 覆盖。
 
 建议从三条链路复现验证。
