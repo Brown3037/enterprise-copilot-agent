@@ -45,6 +45,11 @@ public class KnowledgeBaseService {
             List.of("已完成", "已经完成", "完成了", "施工完成", "完工", "COMPLETED"),
             List.of("签收", "未激活", "外包装"),
             List.of("质保", "故障", "换新"));
+    private static final List<String> POLICY_TOPICS = List.of(
+            "政策", "质保", "保修", "售后", "无理由",
+            "自动续订", "自动续费", "降配", "重复扣款", "迁移预约", "快照", "额度补偿", "发票",
+            "无法开机", "无法启动", "运输损伤", "缺少配件", "缺配件", "赠品", "序列号不符", "寄修", "过保",
+            "施工改期", "施工预约", "迁址", "断网", "报障", "测速", "签约带宽", "归还设备", "设备归还");
 
     private final PolicyCorpus corpus;
     private final BizOrderMapper orders;
@@ -203,7 +208,7 @@ public class KnowledgeBaseService {
             return false;
         }
         return !groups(text, ACTIONS).isEmpty()
-                || List.of("政策", "质保", "保修", "售后", "无理由").stream().anyMatch(text::contains);
+                || POLICY_TOPICS.stream().anyMatch(text::contains);
     }
 
     private static ProductFamily product(Document document) {
@@ -214,7 +219,7 @@ public class KnowledgeBaseService {
         return "[" + metadata.get("source") + " · " + metadata.get("section") + " · " + metadata.get("clause") + "]";
     }
 
-    private static String normalize(String text) {
+    static String normalize(String text) {
         return Normalizer.normalize(text, Normalizer.Form.NFKC).toUpperCase(Locale.ROOT);
     }
 
@@ -232,8 +237,17 @@ public class KnowledgeBaseService {
         return first.stream().anyMatch(second::contains);
     }
 
-    private static double coverage(Set<Integer> query, Set<Integer> candidate) {
+    static double coverage(Set<Integer> query, Set<Integer> candidate) {
         return query.stream().filter(candidate::contains).count() / (double) query.size();
+    }
+
+    static Set<Integer> bigrams(String normalized) {
+        int[] letters = normalized.codePoints().filter(Character::isLetterOrDigit).toArray();
+        Set<Integer> bigrams = new HashSet<>();
+        for (int i = 1; i < letters.length; i++) {
+            bigrams.add(letters[i - 1] * 1_000_003 + letters[i]);
+        }
+        return bigrams;
     }
 
     private record Features(Set<ProductFamily> families, Set<Integer> actions, Set<Integer> states,
@@ -248,12 +262,8 @@ public class KnowledgeBaseService {
             Set<String> quantities = QUANTITY.matcher(text).results()
                     .map(match -> match.group(1) + match.group(2).replace("日", "天"))
                     .collect(Collectors.toSet());
-            int[] letters = text.codePoints().filter(Character::isLetterOrDigit).toArray();
-            Set<Integer> bigrams = new HashSet<>();
-            for (int i = 1; i < letters.length; i++) {
-                bigrams.add(letters[i - 1] * 1_000_003 + letters[i]);
-            }
-            return new Features(families, groups(text, ACTIONS), groups(text, STATES), quantities, bigrams);
+            return new Features(families, groups(text, ACTIONS), groups(text, STATES), quantities,
+                    KnowledgeBaseService.bigrams(text));
         }
     }
 

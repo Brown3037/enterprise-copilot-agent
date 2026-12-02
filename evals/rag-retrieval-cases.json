@@ -1,0 +1,345 @@
+[
+  {
+    "id": "C01",
+    "split": "calibration",
+    "category": "direct",
+    "question": "云主机还没分配实例资源，取消订单后会全额退到原付款渠道吗？",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND"
+    ]
+  },
+  {
+    "id": "C02",
+    "split": "calibration",
+    "category": "paraphrase",
+    "question": "公司这个月订的云服务器规格太高，准备下个月换小一点，本月还能按原配置用到什么时候？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-DOWNGRADE"
+    ]
+  },
+  {
+    "id": "C03",
+    "split": "calibration",
+    "category": "direct",
+    "question": "同一个云服务器续费订单出现两笔扣款，找客服查重前要准备什么记录？",
+    "expectedClauseIds": [
+      "CLOUD-RENEWAL-DUPLICATE-CHARGE"
+    ]
+  },
+  {
+    "id": "C04",
+    "split": "calibration",
+    "category": "direct",
+    "question": "智能硬件签收第六天，外包装完好也没激活，可以只因买错型号申请换货吗？",
+    "expectedClauseIds": [
+      "HARDWARE-RETURN"
+    ]
+  },
+  {
+    "id": "C05",
+    "split": "calibration",
+    "category": "paraphrase",
+    "question": "开箱数了两遍，开发套件比盒里的配货单少一根线，能按什么凭据补齐？",
+    "expectedClauseIds": [
+      "HARDWARE-MISSING-PARTS"
+    ]
+  },
+  {
+    "id": "C06",
+    "split": "calibration",
+    "category": "direct",
+    "question": "智能硬件已经寄回维修，手上只有快递单号，能凭它查修到哪一步了吗？",
+    "expectedClauseIds": [
+      "HARDWARE-REPAIR-TRACKING"
+    ]
+  },
+  {
+    "id": "C07",
+    "split": "calibration",
+    "category": "direct",
+    "question": "本周预约的企业专线施工人员还没有进场，能把上门日换到下周吗？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE"
+    ]
+  },
+  {
+    "id": "C08",
+    "split": "calibration",
+    "category": "confusable",
+    "question": "企业专线没有断网但速度一直慢，提交测速核验前电脑应该怎么连？",
+    "expectedClauseIds": [
+      "DEDICATED-SPEED-TEST"
+    ]
+  },
+  {
+    "id": "C09",
+    "split": "calibration",
+    "category": "no_answer",
+    "question": "云服务器的公网 IP 地址能否转给另一家公司的云账号？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "C10",
+    "split": "calibration",
+    "category": "no_answer",
+    "question": "智能硬件开发套件的蓝牙最远能连多少米？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "C11",
+    "split": "calibration",
+    "category": "no_answer",
+    "question": "我们的海外办公室需要接企业专线，哪些城市现在可以接入？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "C12",
+    "split": "calibration",
+    "category": "no_answer",
+    "question": "云主机系统盘可以挂载的文件系统类型有哪些？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T01",
+    "split": "test",
+    "category": "confusable",
+    "question": "云服务器才开通了四天，但用了 11GB 流量，还符合开通后全额退款的条件吗？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND"
+    ]
+  },
+  {
+    "id": "T02",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "准备让软件订阅到本月底自然结束，只想防止系统再扣下一期，已经买的剩余几天还照常用吗？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-AUTORENEW"
+    ]
+  },
+  {
+    "id": "T03",
+    "split": "test",
+    "category": "confusable",
+    "question": "云服务器迁移任务已经开始拷贝数据，临时想改到夜间继续，还能按未开始预约的方式直接改期吗？",
+    "expectedClauseIds": [
+      "CLOUD-MIGRATION-REBOOK"
+    ]
+  },
+  {
+    "id": "T04",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "误删了云主机上的一批文件，控制台里还留着一份删文件前的磁盘恢复点，只要它还在有效期内就能尝试找回来吗？",
+    "expectedClauseIds": [
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ]
+  },
+  {
+    "id": "T05",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "云主机停摆半天后恢复了，公司打算继续用，只想问这段时间能不能申请额度补偿，需要报哪些信息？",
+    "expectedClauseIds": [
+      "CLOUD-SLA-CREDIT"
+    ]
+  },
+  {
+    "id": "T06",
+    "split": "test",
+    "category": "direct",
+    "question": "财务要给上周已付款的软件订阅申请企业抬头电子发票，需要提供哪些信息？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ]
+  },
+  {
+    "id": "T07",
+    "split": "test",
+    "category": "confusable",
+    "question": "智能硬件已经签收八个月，正常使用时突然不开机，检测确认是设备本身的问题，能申请免费换新吗？",
+    "expectedClauseIds": [
+      "HARDWARE-WARRANTY"
+    ]
+  },
+  {
+    "id": "T08",
+    "split": "test",
+    "category": "direct",
+    "question": "新收到的智能硬件首次通电毫无反应，我该先检查什么，留什么证据给售后？",
+    "expectedClauseIds": [
+      "HARDWARE-DEAD-ON-ARRIVAL"
+    ]
+  },
+  {
+    "id": "T09",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "箱子到手时被压瘪，里面的开发套件也裂了，除了拍设备，快递包装和面单要一起留吗？",
+    "expectedClauseIds": [
+      "HARDWARE-SHIPPING-DAMAGE"
+    ]
+  },
+  {
+    "id": "T10",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "这套开发套件符合退货条件，下单时额外拿到一个免费支架，也得装进退回的包裹里吗？",
+    "expectedClauseIds": [
+      "HARDWARE-GIFT-RETURN"
+    ]
+  },
+  {
+    "id": "T11",
+    "split": "test",
+    "category": "direct",
+    "question": "智能硬件机身序列号和外箱贴纸上的号码对不上，可以先激活再找售后吗？",
+    "expectedClauseIds": [
+      "HARDWARE-SERIAL-MISMATCH"
+    ]
+  },
+  {
+    "id": "T12",
+    "split": "test",
+    "category": "confusable",
+    "question": "开发套件已经过保，仍可以自费修吗？我确认价格之前会直接开始修吗？",
+    "expectedClauseIds": [
+      "HARDWARE-OUT-OF-WARRANTY"
+    ]
+  },
+  {
+    "id": "T13",
+    "split": "test",
+    "category": "direct",
+    "question": "企业专线施工已经完工，订单也标记完成，能在线自助退费吗？需要人工处理的话可以提交哪类工单？",
+    "expectedClauseIds": [
+      "DEDICATED-COMPLETED"
+    ]
+  },
+  {
+    "id": "T14",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "公司搬去另一栋楼，原办公室已经接通的企业宽带想带过去，需要报什么信息，谁判断新办公室能否接入？",
+    "expectedClauseIds": [
+      "DEDICATED-ADDRESS-RELOCATION"
+    ]
+  },
+  {
+    "id": "T15",
+    "split": "test",
+    "category": "direct",
+    "question": "企业专线从早上九点起无法联网，报障时需要提供哪些现场信息？",
+    "expectedClauseIds": [
+      "DEDICATED-OUTAGE-REPORT"
+    ]
+  },
+  {
+    "id": "T16",
+    "split": "test",
+    "category": "paraphrase",
+    "question": "办公室位置没变，只想把企业宽带的签约速率从 100M 提到 200M，客服会先核实什么？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ]
+  },
+  {
+    "id": "T17",
+    "split": "test",
+    "category": "direct",
+    "question": "企业专线停用后，之前租借的光猫和电源要归还吗？交回后要保留什么？",
+    "expectedClauseIds": [
+      "DEDICATED-DEVICE-RETURN"
+    ]
+  },
+  {
+    "id": "T18",
+    "split": "test",
+    "category": "confusable",
+    "question": "云服务器刚开通四天且用了 5GB，但中断过两小时。我在比较退订退款和继续使用后申请中断补偿，两种方式分别核对什么？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND",
+      "CLOUD-SLA-CREDIT"
+    ]
+  },
+  {
+    "id": "T19",
+    "split": "test",
+    "category": "confusable",
+    "question": "新收到的两台智能硬件，一台外箱破损、机身变形，一台包装完好但首次通电没反应。这两台分别需要留哪些凭证？",
+    "expectedClauseIds": [
+      "HARDWARE-SHIPPING-DAMAGE",
+      "HARDWARE-DEAD-ON-ARRIVAL"
+    ]
+  },
+  {
+    "id": "T20",
+    "split": "test",
+    "category": "confusable",
+    "question": "企业专线正在使用，想比较原址提速和搬到另一个地址继续用。这两种变更各需要核验哪些情况？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH",
+      "DEDICATED-ADDRESS-RELOCATION"
+    ]
+  },
+  {
+    "id": "T21",
+    "split": "test",
+    "category": "confusable",
+    "question": "云服务器以前做过快照，但显示已过保留期。可以直接拿这个恢复吗？还有什么途径能确认有没有其他备份？",
+    "expectedClauseIds": [
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ]
+  },
+  {
+    "id": "T22",
+    "split": "test",
+    "category": "confusable",
+    "question": "云服务器账单上有同金额的两次扣款，实际上对应两个不同的续费订单，能直接按同一订单重复扣款处理吗？",
+    "expectedClauseIds": [
+      "CLOUD-RENEWAL-DUPLICATE-CHARGE"
+    ]
+  },
+  {
+    "id": "T23",
+    "split": "test",
+    "category": "no_answer",
+    "question": "企业专线签约后，可配置哪些 BGP 邻居 ASN？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T24",
+    "split": "test",
+    "category": "no_answer",
+    "question": "智能硬件用串口调试时，默认波特率和校验位是多少？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T25",
+    "split": "test",
+    "category": "no_answer",
+    "question": "软件订阅开具电子专用发票时，适用的税率是多少？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T26",
+    "split": "test",
+    "category": "no_answer",
+    "question": "企业专线断网是否承诺两小时内修复，超过后每小时补偿多少钱？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T27",
+    "split": "test",
+    "category": "no_answer",
+    "question": "智能硬件寄修期间，售后有哪些型号的备机可以免费借用？",
+    "expectedClauseIds": []
+  },
+  {
+    "id": "T28",
+    "split": "test",
+    "category": "no_answer",
+    "question": "云服务器启用加密快照时，允许企业选择哪些 KMS 密钥规格？",
+    "expectedClauseIds": []
+  }
+]

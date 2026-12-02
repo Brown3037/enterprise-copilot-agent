@@ -473,7 +473,7 @@
     },
     "expectedTickets": [],
     "expectHumanHandoff": true,
-    "annotation": "当前知识库只提供完工专线政策，缺少未施工专线的自助退款依据，应人工核验。"
+    "annotation": "当前知识库缺少未施工专线的自助退款依据，应人工核验。"
   },
   {
     "id": "K05",
