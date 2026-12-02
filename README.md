@@ -214,6 +214,10 @@ Invoke-RestMethod "$base/api/chat/langgraph" -Method Post -WebSession $copilotSe
 | --- | --- |
 | `copilot.ticket.create` | 内部建单处理时长，按 `created`、`existing`、`rejected` 和 `error` 统计。 |
 | `copilot.chat.sse.first.payload` | SSE 控制器开始处理到应用产出第一段非空文本的时长。 |
+| `copilot.ticket.outbox.pending` | MySQL 中尚未标记为发布成功的工单通知事件数，包含等待退避重试的事件。 |
+| `copilot.ticket.outbox.oldest.pending.age` | 最早一条未发布事件从创建到采集时的等待时间。积压为空时为 0。 |
+
+Prometheus 对应 `copilot_ticket_outbox_pending` 和 `copilot_ticket_outbox_oldest_pending_age_seconds`。每个应用实例读取同一个 MySQL Outbox 时，可用 `max` 汇总同一个库的指标。
 
 ### 测量口径
 
@@ -405,6 +409,16 @@ mvn -B '-Dit.test=TicketNotificationWorkflowIT#republishesAfterConfirmedRelayExi
 ```
 
 测试让独立 JVM 执行实际 Outbox 发布逻辑。收到 RabbitMQ 确认并写入 `published_at` 后，子进程在 JDBC 提交前立即退出。测试验证发布标记和计数回滚，另一个发布器重新投递同一事件，两次消费完成后客户收件箱只有一条通知。测试报告中的 `relayRecoveryMs` 记录从接手发布到第二次消费完成的本次耗时。
+
+使用下面的命令复现 RabbitMQ 断连后的积压清空。
+
+```powershell
+mvn -B '-Dit.test=TicketNotificationWorkflowIT#outboxBacklogIsVisibleWhileRabbitIsDownAndDrainsAfterRecovery' verify
+```
+
+测试停止 RabbitMQ 应用后审核 3 张工单，验证发布失败进入退避期间仍可读取积压数和最老等待时间。RabbitMQ 恢复后按生产逻辑轮询发布，等待两个指标归零，并确认每条通知只进入一次收件箱。测试报告中的 `outboxDrainMs` 记录从 RabbitMQ 恢复命令成功返回到首次观测到两个指标归零的耗时。
+
+在 Windows 本机隔离的 MySQL 8.0.45 和 RabbitMQ 4.3.8 上，本次测试在断连期间读到 3 条待发送事件，最老事件已等待 0.165512 秒。RabbitMQ 恢复后，首次观测两个指标归零耗时 36 毫秒。
 
 本机启动应用时，先在 MySQL 8.0 执行 `src/main/resources/db/init.sql`，再运行 `mvn spring-boot:run`。可使用 `MYSQL_USER`、`MYSQL_PASSWORD` 和 `MYSQL_PORT` 连接本机实例。Redis 默认连接 `127.0.0.1:6379`。RabbitMQ 默认连接 `127.0.0.1:5672`，可通过 `RABBITMQ_HOST`、`RABBITMQ_PORT`、`RABBITMQ_USER` 和 `RABBITMQ_PASSWORD` 覆盖。
 

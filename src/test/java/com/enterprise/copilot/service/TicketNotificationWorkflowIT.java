@@ -9,6 +9,7 @@ import com.enterprise.copilot.notification.TicketNotificationService;
 import com.enterprise.copilot.notification.TicketReviewedEvent;
 import com.enterprise.copilot.service.TicketReviewService.Decision;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,6 +25,8 @@ import org.springframework.amqp.core.Queue;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.actuate.autoconfigure.metrics.MetricsAutoConfiguration;
+import org.springframework.boot.actuate.autoconfigure.metrics.export.simple.SimpleMetricsExportAutoConfiguration;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration;
 import org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration;
@@ -49,9 +52,13 @@ import org.testcontainers.containers.RabbitMQContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -116,6 +123,9 @@ class TicketNotificationWorkflowIT {
 
     @Autowired
     private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private MeterRegistry meters;
 
     @MockitoSpyBean
     private TicketNotificationService notifications;
@@ -208,6 +218,55 @@ class TicketNotificationWorkflowIT {
                 SELECT COUNT(*) FROM ticket_notification_outbox
                 WHERE event_id = ? AND published_at IS NOT NULL AND publish_attempts = 2
                 """, Long.class, eventId)).isEqualTo(1L);
+    }
+
+    @Test
+    void outboxBacklogIsVisibleWhileRabbitIsDownAndDrainsAfterRecovery() throws Exception {
+        var pending = meters.get("copilot.ticket.outbox.pending").gauge();
+        var oldest = meters.get("copilot.ticket.outbox.oldest.pending.age").timeGauge();
+        assertThat(pending.value()).isZero();
+        assertThat(oldest.value(SECONDS)).isZero();
+
+        List<String> eventIds;
+        double oldestObservedDuringOutage;
+        long brokerRecoveredAt;
+        try {
+            controlRabbit("stop_app");
+            String oldestEventId = approveNewTicketAndReadEventId();
+            // Separate the oldest event from the two newer ones enough to check which timestamp the meter uses.
+            await().atMost(AWAIT_TIMEOUT).until(() -> pendingAgeSeconds(oldestEventId) >= 0.1);
+            eventIds = List.of(oldestEventId, approveNewTicketAndReadEventId(), approveNewTicketAndReadEventId());
+
+            assertThat(outbox.publishNext()).isTrue();
+            assertThat(pending.value()).isEqualTo(3.0);
+            double oldestAgeBeforeSample = pendingAgeSeconds(oldestEventId);
+            oldestObservedDuringOutage = oldest.value(SECONDS);
+            assertThat(oldestObservedDuringOutage).isPositive()
+                    .isBetween(oldestAgeBeforeSample, pendingAgeSeconds(oldestEventId));
+            assertThat(jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM ticket_notification_outbox
+                    WHERE event_id = ? AND published_at IS NULL AND publish_attempts = 1
+                      AND next_attempt_at > CURRENT_TIMESTAMP(6)
+                    """, Long.class, oldestEventId)).isEqualTo(1L);
+            assertThat(eventIds).allSatisfy(eventId -> assertThat(inboxCount(eventId)).isZero());
+        } finally {
+            controlRabbit("start_app");
+            brokerRecoveredAt = System.nanoTime();
+        }
+
+        long drainObservedAt = await().pollDelay(Duration.ZERO).atMost(AWAIT_TIMEOUT).until(() -> {
+            outbox.publishPending();
+            return pending.value() == 0.0 && oldest.value(SECONDS) == 0.0 ? System.nanoTime() : null;
+        }, Objects::nonNull);
+        long drainMs = Duration.ofNanos(drainObservedAt - brokerRecoveredAt).toMillis();
+
+        await().atMost(AWAIT_TIMEOUT).untilAsserted(() ->
+                assertThat(eventIds).allSatisfy(eventId -> assertThat(inboxCount(eventId)).isEqualTo(1L)));
+        assertThat(eventIds).allSatisfy(eventId -> assertThat(jdbc.queryForObject(
+                "SELECT published_at FROM ticket_notification_outbox WHERE event_id = ?",
+                java.sql.Timestamp.class, eventId)).isNotNull());
+        System.out.printf(Locale.ROOT, "outboxDrainMs=%d backlogEvents=%d oldestPendingAgeSeconds=%.6f%n",
+                drainMs, eventIds.size(), oldestObservedDuringOutage);
     }
 
     @Test
@@ -351,6 +410,26 @@ class TicketNotificationWorkflowIT {
         return jdbc.queryForObject("SELECT COUNT(*) FROM service_notification WHERE event_id = ?", Long.class, eventId);
     }
 
+    private String approveNewTicketAndReadEventId() {
+        String ticketNo = createOpenTicket();
+        reviews.review(ticketNo, REVIEWER, Decision.APPROVED, REASON);
+        return jdbc.queryForObject("SELECT event_id FROM ticket_notification_outbox WHERE ticket_no = ?",
+                String.class, ticketNo);
+    }
+
+    private double pendingAgeSeconds(String eventId) {
+        return jdbc.queryForObject("""
+                SELECT TIMESTAMPDIFF(MICROSECOND, created_at, CURRENT_TIMESTAMP(6))
+                FROM ticket_notification_outbox WHERE event_id = ? AND published_at IS NULL
+                """, Long.class, eventId) / 1_000_000.0;
+    }
+
+    private static void controlRabbit(String command) throws IOException, InterruptedException {
+        var result = RABBIT.execInContainer("rabbitmqctl", command);
+        assertThat(result.getExitCode()).as("rabbitmqctl %s: %s %s", command, result.getStdout(), result.getStderr())
+                .isZero();
+    }
+
     private static TicketReviewedEvent newEvent() {
         return new TicketReviewedEvent(UUID.randomUUID().toString(), newTicketNumber(), USER, "APPROVED", REASON);
     }
@@ -379,7 +458,8 @@ class TicketNotificationWorkflowIT {
     @Import({MyBatisPlusConfig.class, TicketReviewService.class})
     @ImportAutoConfiguration({DataSourceAutoConfiguration.class, DataSourceTransactionManagerAutoConfiguration.class,
             JdbcTemplateAutoConfiguration.class, SqlInitializationAutoConfiguration.class, JacksonAutoConfiguration.class,
-            MybatisPlusAutoConfiguration.class, RabbitAutoConfiguration.class})
+            MybatisPlusAutoConfiguration.class, RabbitAutoConfiguration.class, MetricsAutoConfiguration.class,
+            SimpleMetricsExportAutoConfiguration.class})
     static class Config {
     }
 }
