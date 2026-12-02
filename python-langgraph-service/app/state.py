@@ -68,6 +68,7 @@ class WorkflowState(TypedDict, total=False):
     session_id: str
     user_id: str
     message: str
+    idempotency_key: str
     rag_policy: str
     consultation_policy: str
     orders: list[Order]

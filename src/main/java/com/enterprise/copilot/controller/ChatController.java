@@ -2,6 +2,7 @@ package com.enterprise.copilot.controller;
 
 import com.enterprise.copilot.agent.MultiAgentOrchestratorService;
 import com.enterprise.copilot.agent.dto.MultiAgentResponse;
+import com.enterprise.copilot.common.IdempotencyKeys;
 import com.enterprise.copilot.common.Result;
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.memory.RedisChatMemory;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -52,8 +54,13 @@ public class ChatController {
     }
 
     @PostMapping("/langgraph")
-    public Result<WorkflowResponse> langGraphChat(@Valid @RequestBody ChatRequest request, Principal principal) {
-        return Result.success(langGraphBridgeService.delegateToLangGraph(withAuthenticatedUser(request, principal)));
+    public Result<WorkflowResponse> langGraphChat(@Valid @RequestBody ChatRequest request, Principal principal,
+                                                  @RequestHeader(name = IdempotencyKeys.HEADER, required = false)
+                                                  String idempotencyKey) {
+        ChatRequest authenticated = withAuthenticatedUser(request, principal);
+        return Result.success(idempotencyKey == null
+                ? langGraphBridgeService.delegateToLangGraph(authenticated)
+                : langGraphBridgeService.delegateToLangGraph(authenticated, idempotencyKey));
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)

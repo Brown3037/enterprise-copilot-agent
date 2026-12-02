@@ -1,6 +1,8 @@
 import json
-from unittest.mock import Mock, patch
+from unittest.mock import ANY, Mock, patch
+from uuid import UUID
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -48,7 +50,75 @@ def test_auto_ticket_uses_java_receipt_in_mock_mode(callbacks):
     callbacks[0].invoke.assert_called_once_with({"user_id": "U1001"})
     callbacks[1].invoke.assert_called_once_with({
         "user_id": "U1001", "order_no": "ORD-2026001", "ticket_type": "REFUND", "reason": "项目取消",
+        "idempotency_key": ANY,
     })
+
+
+@pytest.mark.parametrize("supplied_key", [None, "Refund:Workflow_01.A"])
+def test_workflow_forwards_one_idempotency_key_per_http_call(supplied_key):
+    ticket_keys = []
+
+    def java(request):
+        assert request.headers["Authorization"] == AUTH["Authorization"]
+        if request.url.path == "/api/internal/orders":
+            assert "Idempotency-Key" not in request.headers
+            return httpx.Response(200, json={"code": 200, "data": [ORDER]})
+        assert request.method == "POST" and request.url.path == "/api/internal/tickets"
+        ticket_keys.append(request.headers["Idempotency-Key"])
+        assert json.loads(request.content) == {
+            "userId": "U1001", "orderNo": "ORD-2026001", "ticketType": "REFUND", "reason": "项目取消",
+        }
+        return httpx.Response(200, json={"code": 200, "data": {
+            "status": "CREATED", "ticketNo": "TKT-20261124-1000", "message": "已登记待审核工单",
+        }})
+
+    transport = httpx.MockTransport(java)
+    settings = Settings(token="test-workflow-token")
+    headers = AUTH if supplied_key is None else {**AUTH, "Idempotency-Key": supplied_key}
+    with patch("app.tools.Client", side_effect=lambda **kwargs: httpx.Client(transport=transport, **kwargs)):
+        with TestClient(create_app(settings)) as client:
+            for _ in range(2):
+                response = client.post("/workflow/execute", headers=headers, json=payload())
+                assert response.status_code == 200
+                assert response.json()["route_taken"] == "AUTO_TICKET"
+
+    assert len(ticket_keys) == 2
+    if supplied_key is None:
+        assert ticket_keys[0] != ticket_keys[1]
+        assert all(UUID(key).version == 4 for key in ticket_keys)
+    else:
+        assert ticket_keys == [supplied_key, supplied_key]
+
+
+@pytest.mark.parametrize("invalid_key", ["", "two words", "not/allowed", "a" * 129])
+def test_invalid_idempotency_key_is_rejected_before_callbacks(callbacks, invalid_key):
+    response = execute(callbacks, headers={**AUTH, "Idempotency-Key": invalid_key})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Invalid Idempotency-Key"
+    callbacks[0].invoke.assert_not_called()
+    callbacks[1].invoke.assert_not_called()
+
+
+@pytest.mark.parametrize(("java_status", "workflow_status", "detail"), [
+    (409, 409, "Idempotency-Key is already bound to a different ticket request"),
+    (503, 502, "Java callback failed or timed out"),
+])
+def test_ticket_callback_preserves_only_idempotency_conflicts(java_status, workflow_status, detail):
+    def java(request):
+        if request.url.path == "/api/internal/orders":
+            return httpx.Response(200, json={"code": 200, "data": [ORDER]})
+        assert request.method == "POST" and request.url.path == "/api/internal/tickets"
+        assert request.headers["Idempotency-Key"] == "conflicting-key"
+        return httpx.Response(java_status, json={"detail": "Java's internal error detail"})
+
+    transport = httpx.MockTransport(java)
+    with patch("app.tools.Client", side_effect=lambda **kwargs: httpx.Client(transport=transport, **kwargs)):
+        with TestClient(create_app(Settings(token="test-workflow-token"))) as client:
+            response = client.post("/workflow/execute", headers={**AUTH, "Idempotency-Key": "conflicting-key"},
+                                   json=payload())
+
+    assert response.status_code == workflow_status
+    assert response.json() == {"detail": detail}
 
 
 def test_dedicated_service_escalates_without_writing(callbacks):
@@ -112,7 +182,7 @@ def test_live_model_can_use_consultation_evidence_without_order_policy(callbacks
     model.invoke.return_value = PolicyDecision(decision="INFO_ONLY", explanation=guidance)
 
     response = execute(callbacks, {**payload(question, policy=""), "consultation_policy": guidance},
-                       mode="live", model=model)
+                       mode="live", model=model, headers={**AUTH, "Idempotency-Key": "consultation-key"})
 
     assert response.status_code == 200
     assert response.json()["route_taken"] == "INFO_ONLY"
@@ -121,6 +191,7 @@ def test_live_model_can_use_consultation_evidence_without_order_policy(callbacks
     assert model_input["server_route"] == "INFO_ONLY"
     assert model_input["rag_policy"] == ""
     assert model_input["consultation_policy"] == guidance
+    assert "idempotency_key" not in model_input
     callbacks[1].invoke.assert_not_called()
 
 

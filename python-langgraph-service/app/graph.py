@@ -103,7 +103,9 @@ def build_workflow_graph(fetch_orders, create_ticket, policy_model=None):
 
     def node_auto_ticket(state: WorkflowState) -> dict:
         ticket = state["ticket_request"]
-        receipt = create_ticket.invoke({"user_id": state["user_id"], **ticket.model_dump()})
+        receipt = create_ticket.invoke({
+            "user_id": state["user_id"], "idempotency_key": state["idempotency_key"], **ticket.model_dump(),
+        })
         updates = {"action_result": receipt.message, "node_trace": trace(state, "auto_ticket_via_java")}
         if receipt.status == "REJECTED":
             return {**updates, "decision": "HUMAN_ESCALATION"}

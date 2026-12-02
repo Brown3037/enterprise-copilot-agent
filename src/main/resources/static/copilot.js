@@ -334,6 +334,7 @@ function messageView(message) {
         });
         if (message.note && message.query) action("恢复问题到输入框", "refresh", () => {
             active.draft = message.query;
+            active.retryOf = message.mode === "graph" && message.idempotencyKey ? message.id : undefined;
             ui.prompt.value = active.draft;
             switchMode(message.mode);
             ui.prompt.focus();
@@ -581,12 +582,18 @@ async function send(event) {
 
     const chat = active;
     const mode = modes[chat.mode];
+    const retry = chat.messages.find(message => message.id === chat.retryOf);
+    delete chat.retryOf;
     chat.draft = "";
     ui.prompt.value = "";
     if (!chat.messages.length) chat.title = query.replace(/\s+/g, " ").slice(0, 38);
     const index = sessions.indexOf(chat);
     sessions.unshift(...sessions.splice(index, 1));
     const answer = { id: crypto.randomUUID(), role: "assistant", content: "", mode: chat.mode, status: "pending", query };
+    if (answer.mode === "graph") {
+        answer.idempotencyKey = retry?.mode === "graph" && retry.query === query
+            ? retry.idempotencyKey || answer.id : answer.id;
+    }
     chat.messages.push({ id: crypto.randomUUID(), role: "user", content: query }, answer);
     const controller = new AbortController();
     pending = { chat, answer, controller };
@@ -620,7 +627,8 @@ async function send(event) {
             headers: {
                 "Content-Type": "application/json",
                 Accept: answer.mode === "stream" ? "text/event-stream" : "application/json",
-                [account.csrfHeader]: account.csrfToken
+                [account.csrfHeader]: account.csrfToken,
+                ...(answer.idempotencyKey ? { "Idempotency-Key": answer.idempotencyKey } : {})
             },
             body: JSON.stringify({ sessionId: chat.id, message: query }),
             signal: controller.signal

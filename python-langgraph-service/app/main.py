@@ -1,14 +1,18 @@
 import hmac
 import os
+import re
 from dataclasses import dataclass, field
 from functools import lru_cache
+from uuid import uuid4
 
 from fastapi import FastAPI, Header, HTTPException
 from langchain_openai import ChatOpenAI
 
 from app.graph import PolicyModelError, build_workflow_graph
 from app.state import PolicyDecision, WorkflowRequest, WorkflowResponse
-from app.tools import JavaCallbackError, build_java_tools
+from app.tools import JavaCallbackError, JavaTicketIdempotencyConflict, build_java_tools
+
+IDEMPOTENCY_KEY = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 
 
 @dataclass(frozen=True)
@@ -54,14 +58,23 @@ def create_app(settings: Settings) -> FastAPI:
         return {"status": "UP", "engine": "LangChain + LangGraph", "mode": settings.mode}
 
     @app.post("/workflow/execute", response_model=WorkflowResponse)
-    def execute_workflow(request: WorkflowRequest, authorization: str | None = Header(default=None)):
+    def execute_workflow(request: WorkflowRequest, authorization: str | None = Header(default=None),
+                         idempotency_key: str | None = Header(default=None, alias="Idempotency-Key")):
         if not settings.token:
             raise HTTPException(status_code=503, detail="Workflow service credentials are unavailable")
         expected = f"Bearer {settings.token}".encode("utf-8")
         if not authorization or not hmac.compare_digest(expected, authorization.encode("utf-8")):
             raise HTTPException(status_code=401, detail="Invalid workflow service credentials")
+        if idempotency_key is not None and not IDEMPOTENCY_KEY.fullmatch(idempotency_key):
+            raise HTTPException(status_code=400, detail="Invalid Idempotency-Key")
+        state = request.model_dump()
+        state["idempotency_key"] = idempotency_key or str(uuid4())
         try:
-            result = graph().invoke(request.model_dump(), {"recursion_limit": 8})
+            result = graph().invoke(state, {"recursion_limit": 8})
+        except JavaTicketIdempotencyConflict as error:
+            raise HTTPException(
+                status_code=409, detail="Idempotency-Key is already bound to a different ticket request",
+            ) from error
         except (JavaCallbackError, PolicyModelError) as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
         return WorkflowResponse.model_validate(result)

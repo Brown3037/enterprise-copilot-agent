@@ -177,6 +177,8 @@ Invoke-RestMethod @ticketRequest
 
 `POST /api/chat/langgraph` 接收和普通聊天相同的请求体。Java 将售后政策转发给 Python，Python 的 LangGraph 执行 `fetch_orders → analyze_policy`，再沿条件边进入事务建单、人工核对或咨询答复，返回 `route_taken`、`node_trace`、`final_reply` 和可选的 `human_review`。审计记录包含 `LangGraph:AUTO_TICKET`、`LangGraph:HUMAN_ESCALATION` 或 `LangGraph:INFO_ONLY`。
 
+LangGraph 建单会把 `Idempotency-Key` 从聊天请求传到 Python，再由 Python 原样带到 Java 建单回调。工作台为新操作生成键。发生请求失败或接收中断后，可以点击该条回复的「恢复问题到输入框」，用原内容重新发送以复用原键。API 调用方可为每次新操作生成一个 UUID，并在同一次操作的重试中发送相同请求头。省略该头时，Python 为本次工作流执行生成新键。
+
 1. 准备正在运行的 MySQL 和 Redis。为本地联调生成随机字符串，在 Java 与 Python 两个终端分别设置相同的 `COPILOT_LANGGRAPH_TOKEN`。
 2. 在仓库根目录用 JDK 21 运行 `mvn spring-boot:run`。Java 默认监听 `127.0.0.1:8080`，通过 `LANGGRAPH_BASE_URL` 指向 Python。
 3. 在另一个终端进入 `python-langgraph-service`，以 Python 3.12 创建独立环境并启动服务。
@@ -400,7 +402,14 @@ mvn -B test
 mvn -B verify
 ```
 
-`mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 验证 MySQL 并发建单、Redis Lua 限流和 RabbitMQ 通知流程，覆盖审核事务回滚、重复投递、重试和死信队列。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 同样运行 `mvn -B verify`。
+`mvn -B test` 验证模型编排、登录、CSRF 和权限隔离，无需在线模型密钥或中间件。`mvn -B verify` 还会通过 Testcontainers 验证 MySQL 并发建单、Redis Lua 限流和 RabbitMQ 通知流程，覆盖审核事务回滚、重复投递、重试和死信队列。完整验证需要运行中的 Docker（Linux 容器），无需预先启动 Docker Compose 或配置模型密钥。GitHub Actions 安装 Python 工作流依赖，执行 Python 单测及启用跨服务用例的 `mvn -B -Dcopilot.integration.python=python verify`。
+
+在仓库根目录使用已安装 LangGraph 依赖的 Python 3.12 复现跨服务建单重试。测试启动真实 Java HTTP 服务、Python 工作流和 MySQL。代理让首次建单在 Java 提交后丢失响应。审核通过后，重放工作流验证 Python 仍使用原键，Java 返回原工单号，库中只有一张工单。
+
+```powershell
+$pythonExe = (Resolve-Path .\python-langgraph-service\.venv\Scripts\python.exe).Path
+mvn -B "-Dcopilot.integration.python=$pythonExe" '-Dit.test=LangGraphTicketIdempotencyIT' verify
+```
 
 单独复现 RabbitMQ 确认后、MySQL 提交前发布进程退出的场景：
 

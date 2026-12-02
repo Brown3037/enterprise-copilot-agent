@@ -1,6 +1,7 @@
 package com.enterprise.copilot.service;
 
 import com.enterprise.copilot.common.GlobalExceptionHandler;
+import com.enterprise.copilot.common.IdempotencyKeys;
 import com.enterprise.copilot.controller.ChatController;
 import com.enterprise.copilot.controller.InternalBizController;
 import com.enterprise.copilot.entity.ChatAuditLog;
@@ -20,10 +21,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
 
@@ -42,6 +45,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -80,6 +84,7 @@ class LangGraphBridgeServiceTest {
         when(knowledge.buildWorkflowRagContext(REQUEST, "U1001", true)).thenReturn("有效政策");
         python.expect(requestTo("http://mock.example.test/workflow/execute"))
                 .andExpect(header(HttpHeaders.AUTHORIZATION, TOKEN))
+                .andExpect(request -> assertThat(request.getHeaders()).doesNotContainKey(IdempotencyKeys.HEADER))
                 .andExpect(content().json(json.writeValueAsString(Map.of(
                         "session_id", "phase8-test", "user_id", "U1001", "message", REQUEST, "rag_policy", "有效政策"))))
                 .andRespond(withSuccess("""
@@ -93,6 +98,46 @@ class LangGraphBridgeServiceTest {
         verify(logs).insert(audit.capture());
         assertThat(audit.getValue().getToolsInvoked()).isEqualTo("LangGraph:AUTO_TICKET");
         assertThat(audit.getValue().getUserMessage()).isEqualTo("[LangGraph] " + REQUEST);
+        python.verify();
+    }
+
+    @Test
+    void forwardsTheIdempotencyKeyToPythonUnchanged() throws Exception {
+        String key = "Refund:Workflow-01._";
+        when(knowledge.buildWorkflowRagContext(REQUEST, "U1001", true)).thenReturn("有效政策");
+        python.expect(requestTo("http://mock.example.test/workflow/execute"))
+                .andExpect(header(HttpHeaders.AUTHORIZATION, TOKEN))
+                .andExpect(header(IdempotencyKeys.HEADER, key))
+                .andRespond(withSuccess("""
+                        {"route_taken":"AUTO_TICKET","node_trace":["auto_ticket_via_java"],"final_reply":"已登记 TKT-TEST"}
+                        """, MediaType.APPLICATION_JSON));
+
+        mvc.perform(chatRequest(REQUEST).header(IdempotencyKeys.HEADER, key))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.final_reply").value("已登记 TKT-TEST"));
+        python.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "not a key", "退款", "Workflow/01"})
+    void rejectsInvalidIdempotencyKeysBeforeDelegating(String key) throws Exception {
+        mvc.perform(chatRequest(REQUEST).header(IdempotencyKeys.HEADER, key))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Idempotency-Key 格式无效"));
+        verifyNoInteractions(limiter, knowledge, logs);
+        python.verify();
+    }
+
+    @Test
+    void returnsConflictWhenPythonReportsThatTheIdempotencyKeyWasReused() throws Exception {
+        String key = "Refund:Workflow-01";
+        when(knowledge.buildWorkflowRagContext(REQUEST, "U1001", true)).thenReturn("有效政策");
+        python.expect(requestTo("http://mock.example.test/workflow/execute"))
+                .andExpect(header(IdempotencyKeys.HEADER, key))
+                .andRespond(withStatus(HttpStatus.CONFLICT));
+
+        mvc.perform(chatRequest(REQUEST).header(IdempotencyKeys.HEADER, key))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("该 Idempotency-Key 已用于不同的建单请求"));
         python.verify();
     }
 
@@ -167,8 +212,12 @@ class LangGraphBridgeServiceTest {
     }
 
     private ResultActions chat(String message) throws Exception {
-        return mvc.perform(post("/api/chat/langgraph").principal(() -> "U1001").contentType(MediaType.APPLICATION_JSON)
+        return mvc.perform(chatRequest(message));
+    }
+
+    private MockHttpServletRequestBuilder chatRequest(String message) throws Exception {
+        return post("/api/chat/langgraph").principal(() -> "U1001").contentType(MediaType.APPLICATION_JSON)
                 .content(json.writeValueAsBytes(Map.of("sessionId", "phase8-test",
-                        "message", message))));
+                        "message", message)));
     }
 }

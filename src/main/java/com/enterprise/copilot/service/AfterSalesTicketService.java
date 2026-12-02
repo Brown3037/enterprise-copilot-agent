@@ -1,6 +1,7 @@
 package com.enterprise.copilot.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import com.enterprise.copilot.common.IdempotencyKeys;
 import com.enterprise.copilot.entity.BizOrder;
 import com.enterprise.copilot.entity.ServiceTicket;
 import com.enterprise.copilot.mapper.BizOrderMapper;
@@ -21,7 +22,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -29,7 +29,6 @@ public class AfterSalesTicketService {
 
     private static final ZoneId BUSINESS_TIME_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int TICKET_NUMBER_ATTEMPTS = 8;
-    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9._:-]{1,128}");
 
     private final BizOrderMapper bizOrderMapper;
     private final ServiceTicketMapper serviceTicketMapper;
@@ -49,9 +48,7 @@ public class AfterSalesTicketService {
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public TicketResult createWorkflowTicket(String userId, String orderNo, String ticketType, String reason,
                                             String idempotencyKey) {
-        if (idempotencyKey == null || !IDEMPOTENCY_KEY.matcher(idempotencyKey).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key 格式无效");
-        }
+        IdempotencyKeys.requireValid(idempotencyKey);
         byte[] user = userId.getBytes(StandardCharsets.UTF_8);
         byte[] key = idempotencyKey.getBytes(StandardCharsets.US_ASCII);
         String normalizedReason = reason.strip();

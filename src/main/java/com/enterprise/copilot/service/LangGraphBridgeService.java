@@ -1,5 +1,6 @@
 package com.enterprise.copilot.service;
 
+import com.enterprise.copilot.common.IdempotencyKeys;
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.security.LangGraphInternalAuth;
 import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
@@ -48,6 +49,13 @@ public class LangGraphBridgeService {
     }
 
     public WorkflowResponse delegateToLangGraph(ChatRequest request) {
+        return delegateToLangGraph(request, null);
+    }
+
+    public WorkflowResponse delegateToLangGraph(ChatRequest request, String idempotencyKey) {
+        if (idempotencyKey != null) {
+            IdempotencyKeys.requireValid(idempotencyKey);
+        }
         long startedAt = System.nanoTime();
         WorkflowResponse response = null;
         RuntimeException failure = null;
@@ -65,7 +73,7 @@ public class LangGraphBridgeService {
             String policies = knowledge.buildWorkflowRagContext(request.getMessage(), request.getUserId(), true);
             String specificEvidence = specific.map(PolicyContext::evidence).orElse("");
             delegated = true;
-            response = invoke(request, authorization, policies, specificEvidence);
+            response = invoke(request, authorization, policies, specificEvidence, idempotencyKey);
             return response;
         } catch (RuntimeException error) {
             failure = error;
@@ -78,10 +86,16 @@ public class LangGraphBridgeService {
         }
     }
 
-    private WorkflowResponse invoke(ChatRequest request, String authorization, String policies, String specificEvidence) {
+    private WorkflowResponse invoke(ChatRequest request, String authorization, String policies, String specificEvidence,
+                                    String idempotencyKey) {
         try {
             WorkflowResponse response = client.post().uri("/workflow/execute")
                     .header(HttpHeaders.AUTHORIZATION, authorization)
+                    .headers(headers -> {
+                        if (idempotencyKey != null) {
+                            headers.set(IdempotencyKeys.HEADER, idempotencyKey);
+                        }
+                    })
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("session_id", request.getSessionId(), "user_id", request.getUserId(),
                             "message", request.getMessage(), "rag_policy", policies,
@@ -93,6 +107,9 @@ public class LangGraphBridgeService {
             }
             return response;
         } catch (RestClientResponseException error) {
+            if (error.getStatusCode().value() == 409) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "该 Idempotency-Key 已用于不同的建单请求", error);
+            }
             if (error.getStatusCode().value() == 503) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "LangGraph 工作流暂不可用", error);
             }
