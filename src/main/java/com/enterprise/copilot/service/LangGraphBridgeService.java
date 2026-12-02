@@ -2,6 +2,7 @@ package com.enterprise.copilot.service;
 
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.security.LangGraphInternalAuth;
+import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.enterprise.copilot.service.ChatRequestSupport.elapsedMillis;
+import static com.enterprise.copilot.service.KnowledgeBaseService.NO_POLICY_EVIDENCE;
 
 @Service
 public class LangGraphBridgeService {
@@ -53,9 +55,17 @@ public class LangGraphBridgeService {
         try {
             requests.checkInput(request);
             String authorization = auth.authorization();
+            var specific = knowledge.buildSpecificPolicyContext(request.getMessage(), request.getUserId());
+            if (specific.filter(PolicyContext::insufficient).isPresent()) {
+                var handoff = new HumanReview(request.getUserId(), null, NO_POLICY_EVIDENCE, "DRAFT");
+                response = new WorkflowResponse(Route.HUMAN_ESCALATION, List.of("human_escalation"),
+                        NO_POLICY_EVIDENCE + "\n已生成供人工客服核对的交接草稿。", handoff);
+                return response;
+            }
             String policies = knowledge.buildWorkflowRagContext(request.getMessage(), request.getUserId(), true);
+            String specificEvidence = specific.map(PolicyContext::evidence).orElse("");
             delegated = true;
-            response = invoke(request, authorization, policies);
+            response = invoke(request, authorization, policies, specificEvidence);
             return response;
         } catch (RuntimeException error) {
             failure = error;
@@ -68,13 +78,14 @@ public class LangGraphBridgeService {
         }
     }
 
-    private WorkflowResponse invoke(ChatRequest request, String authorization, String policies) {
+    private WorkflowResponse invoke(ChatRequest request, String authorization, String policies, String specificEvidence) {
         try {
             WorkflowResponse response = client.post().uri("/workflow/execute")
                     .header(HttpHeaders.AUTHORIZATION, authorization)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("session_id", request.getSessionId(), "user_id", request.getUserId(),
-                            "message", request.getMessage(), "rag_policy", policies))
+                            "message", request.getMessage(), "rag_policy", policies,
+                            "consultation_policy", specificEvidence))
                     .retrieve().body(WorkflowResponse.class);
             if (response == null || response.routeTaken() == null || response.nodeTrace() == null
                     || response.nodeTrace().isEmpty() || !StringUtils.hasText(response.finalReply())) {

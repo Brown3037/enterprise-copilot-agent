@@ -63,7 +63,7 @@ class RagRetrievalEvaluationTest {
 
         var results = questions.stream().filter(question -> question.split().equals("test")).map(question -> {
             var keyword = atThreshold(keywordCandidates(question.question()), keywordThreshold);
-            var hybrid = knowledge.retrieveRelevantPolicies(question.question()).stream()
+            var hybrid = knowledge.retrievePolicyCandidates(question.question()).stream()
                     .map(hit -> new Match(hit.metadata().get("clause").toString(), hit.score())).toList();
             return new Result(question, keyword, hybrid);
         }).toList();
@@ -99,6 +99,13 @@ class RagRetrievalEvaluationTest {
         var context = knowledge.buildRagContext("软件订阅电子发票申请要准备什么？", "U1001");
         assertThat(context.needsPolicy()).isTrue();
         assertThat(context.evidence()).contains("CLOUD-SUBSCRIPTION-INVOICE");
+    }
+
+    @Test
+    void keepsTicketStatusLookupAvailableWhenTheCustomerAsksAboutItsProgress() {
+        String question = "查询工单 TKT-20261129-1234 的处理进度，什么时候处理完成？";
+        assertThat(knowledge.buildRagContext(question, "U1001").needsPolicy()).isFalse();
+        assertThat(knowledge.buildSpecificPolicyContext(question, "U1001")).isEmpty();
     }
 
     private void validateLabels(List<Question> questions) {

@@ -36,11 +36,10 @@ public class CopilotChatService {
         String reply = null;
         RuntimeException failure = null;
         try {
+            requests.checkInput(request);
             if (trace.isHumanHandoffRequested()) {
-                requests.checkInput(request);
                 reply = HANDOFF_GUIDANCE;
             } else {
-                requests.check(request);
                 reply = generateReply(request, trace);
             }
             return reply;
@@ -65,11 +64,10 @@ public class CopilotChatService {
         return Flux.usingWhen(
                 Mono.fromSupplier(() -> new StreamAudit(request)),
                 audit -> Flux.defer(() -> {
+                            requests.checkInput(request);
                             if (audit.trace.isHumanHandoffRequested()) {
-                                requests.checkInput(request);
                                 return Flux.just(HANDOFF_GUIDANCE);
                             }
-                            requests.check(request);
                             var prompt = preparePrompt(request, audit.trace);
                             return prompt.isPresent() ? prompt.get().stream().content()
                                     : Flux.just(KnowledgeBaseService.NO_POLICY_EVIDENCE);
@@ -89,6 +87,7 @@ public class CopilotChatService {
         if (policy.insufficient()) {
             return Optional.empty();
         }
+        requests.requireModel();
         String conversationId = RedisChatMemory.conversationId(request.getUserId(), request.getSessionId());
         var prompt = chatClient.prompt()
                 .user(request.getMessage())

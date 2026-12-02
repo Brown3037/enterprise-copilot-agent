@@ -1,0 +1,243 @@
+[
+  {
+    "id": "H01",
+    "category": "answerable",
+    "question": "云服务器订单状态是 PENDING_SHIP，我还没有收到开通通知。在这项售后政策里，这个状态表示资源已经分配但尚未交付，还是实例还没有分配？",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND"
+    ],
+    "rationale": "该条款明确云服务器的 PENDING_SHIP 指尚未开通且尚未分配实例资源。"
+  },
+  {
+    "id": "H02",
+    "category": "answerable",
+    "question": "云服务器刚进入开通后的第五天，其他条件另行核验。只看无理由全额退款的时间条件，第五天是否还算在窗口内？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND"
+    ],
+    "rationale": "条款将开通后第五天计入全额退款的时间窗口，流量门槛和人工核验仍单独适用。"
+  },
+  {
+    "id": "H03",
+    "category": "answerable",
+    "question": "准备给云服务器做整盘回滚，管理界面里有几个名称很像的快照。按恢复条款，开始操作前要按什么编号和状态核对目标？",
+    "expectedClauseIds": [
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ],
+    "rationale": "恢复前需核对快照编号和保留状态，仍在保留期且可用的快照才可用于恢复。"
+  },
+  {
+    "id": "H04",
+    "category": "answerable",
+    "question": "我的云服务器恢复后已向客服提供实例号和停摆时段。客服还会对照哪些材料决定是否符合服务额度补偿条件？",
+    "expectedClauseIds": [
+      "CLOUD-SLA-CREDIT"
+    ],
+    "rationale": "条款明确客服对照服务协议和监控记录核验补偿资格。"
+  },
+  {
+    "id": "H05",
+    "category": "answerable",
+    "question": "团队已申请给软件订阅降配，低规格尚未生效。在下一个计费周期开始前，本期已购买的服务权益会随申请立即减少吗？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-DOWNGRADE"
+    ],
+    "rationale": "条款明确当期配置和权益保留至到期，降配从下一周期生效。"
+  },
+  {
+    "id": "H06",
+    "category": "answerable",
+    "question": "两份智能硬件订单中，一份少随箱电源线，另一份是外壳有运输磕痕。哪一份应按订单型号和装箱清单核对后安排补发？",
+    "expectedClauseIds": [
+      "HARDWARE-MISSING-PARTS"
+    ],
+    "rationale": "只有少标准配件的订单适用这项补发流程，依据是订单型号和装箱清单。"
+  },
+  {
+    "id": "H07",
+    "category": "answerable",
+    "question": "新购智能硬件第一次接上原装电源就无法启动，售后已核对到初始故障。现有这条首次通电政策接下来写的是直接寄换新机，还是安排检测？",
+    "expectedClauseIds": [
+      "HARDWARE-DEAD-ON-ARRIVAL"
+    ],
+    "rationale": "首次通电条款明确售后核对初始故障后安排检测。"
+  },
+  {
+    "id": "H08",
+    "category": "answerable",
+    "question": "想把超出质保期的智能硬件送修。维修报价在设备送到前就会按政策给出，还是要等维修中心完成哪个环节？",
+    "expectedClauseIds": [
+      "HARDWARE-OUT-OF-WARRANTY"
+    ],
+    "rationale": "过保维修条款明确中心收件并检测后才提供维修报价。"
+  },
+  {
+    "id": "H09",
+    "category": "answerable",
+    "question": "智能硬件签收还不到七天，外盒完整，但设备已绑定激活。只是改变主意，希望按七天无理由政策退货，激活状态是否符合这一条？",
+    "expectedClauseIds": [
+      "HARDWARE-RETURN"
+    ],
+    "rationale": "七天无理由退换货要求未激活绑定，已激活不符合该条件。"
+  },
+  {
+    "id": "H10",
+    "category": "answerable",
+    "question": "这台智能硬件买了五个月，检测确认是使用时摔落造成的故障。仍在一年内就能按质保故障政策免费换新吗？",
+    "expectedClauseIds": [
+      "HARDWARE-WARRANTY"
+    ],
+    "rationale": "质保免费换新适用于一年内出现的非人为故障，故障原因不符合条款条件。"
+  },
+  {
+    "id": "H11",
+    "category": "answerable",
+    "question": "企业专线预约了现场安装但施工队还没进场。申请改期时，应该把施工预约单号交给哪个角色处理？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE"
+    ],
+    "rationale": "条款明确凭施工预约单号联系客户经理申请改期。"
+  },
+  {
+    "id": "H12",
+    "category": "answerable",
+    "question": "办公地点的企业专线疑似跑不满合同带宽，我已按要求有线直连。为了提交测速核验，当时需要留存哪两项测试记录？",
+    "expectedClauseIds": [
+      "DEDICATED-SPEED-TEST"
+    ],
+    "rationale": "测速条款要求记录测试时间和测速结果。"
+  },
+  {
+    "id": "H13",
+    "category": "answerable",
+    "question": "企业专线停用时办公室有一台自购路由器和一台清单上从运营方租来的路由器。哪一台需要按售后条款走设备归还？",
+    "expectedClauseIds": [
+      "DEDICATED-DEVICE-RETURN"
+    ],
+    "rationale": "停用归还条款适用于运营方租借的设备，不涵盖客户自购路由器。"
+  },
+  {
+    "id": "H14",
+    "category": "answerable",
+    "question": "同一天云服务器和办公室企业专线都断了。前者准备申诉服务额度，后者准备报障，现有条款分别要求告知哪一段故障时间？",
+    "expectedClauseIds": [
+      "CLOUD-SLA-CREDIT",
+      "DEDICATED-OUTAGE-REPORT"
+    ],
+    "rationale": "云服务额度申诉要求中断起止时间，专线报障要求故障开始时间，两项要分别引用。"
+  },
+  {
+    "id": "H15",
+    "category": "answerable",
+    "question": "已使用的企业专线要迁到另一条街。客户经理完成新址资源核对后，告诉我的迁移周期是预计周期，还是条款明确保证的固定交付日？",
+    "expectedClauseIds": [
+      "DEDICATED-ADDRESS-RELOCATION"
+    ],
+    "rationale": "迁址条款说会告知迁移方案与预计周期，未将其表述为固定交付承诺。"
+  },
+  {
+    "id": "H16",
+    "category": "near_no_answer",
+    "question": "未开通云服务器的退款已经审核通过。我需要另外提交一份加盖公章的退款申请书给财务吗？",
+    "expectedClauseIds": [],
+    "rationale": "未开通条款说明审核通过后原路退款，未规定另交盖章申请书。"
+  },
+  {
+    "id": "H17",
+    "category": "near_no_answer",
+    "question": "云服务器用过一周，提前终止后剩余天数会折成账户余额。这笔余额按购买时的标价还是按折扣后付款额计算？",
+    "expectedClauseIds": [],
+    "rationale": "已开通退款条款规定折算去向，未规定单价基准。"
+  },
+  {
+    "id": "H18",
+    "category": "near_no_answer",
+    "question": "云服务器快照还在保留期，也显示可恢复。拿它恢复磁盘会另外收恢复流量费吗，每 GB 的价格是多少？",
+    "expectedClauseIds": [],
+    "rationale": "快照条款说何时可恢复，未规定恢复费用或费率。"
+  },
+  {
+    "id": "H19",
+    "category": "near_no_answer",
+    "question": "同一云服务器续费订单的两笔扣款已经确认重复入账。处理重复部分时，款项会原路退回还是转为服务余额？",
+    "expectedClauseIds": [],
+    "rationale": "重复扣款条款只约定核对和通知结果，未规定重复款项的退还渠道。"
+  },
+  {
+    "id": "H20",
+    "category": "near_no_answer",
+    "question": "智能硬件的七天无理由退货申请已经同意了。收到同意通知后，包裹最迟多少天内必须寄出？",
+    "expectedClauseIds": [],
+    "rationale": "七天条款写的是退换货资格窗口，未规定申请通过后的寄出期限。"
+  },
+  {
+    "id": "H21",
+    "category": "near_no_answer",
+    "question": "智能硬件在质保期内已经获批免费换新。换新机的保修期从收到它那天重新算一年，还是沿用原设备的到期日？",
+    "expectedClauseIds": [],
+    "rationale": "质保条款规定原设备的免费换新条件，未约定换新设备的起算日。"
+  },
+  {
+    "id": "H22",
+    "category": "near_no_answer",
+    "question": "智能硬件包装里漏了适配器，售后核对装箱清单后同意补发。补发件能寄往和原订单不同的收货地址吗？",
+    "expectedClauseIds": [],
+    "rationale": "配件补发条款不规定补发件能否变更收货地址。"
+  },
+  {
+    "id": "H23",
+    "category": "near_no_answer",
+    "question": "智能硬件寄修查询显示已经检测，我临时需要把设备拿回来。这个阶段可否申请撤回寄修？",
+    "expectedClauseIds": [],
+    "rationale": "寄修进度条款列出查询方式与可查状态，未写中途撤回规则。"
+  },
+  {
+    "id": "H24",
+    "category": "near_no_answer",
+    "question": "企业专线施工还没进场，之前改过两次上门日。一张施工预约单最多能改期几次？",
+    "expectedClauseIds": [],
+    "rationale": "施工前改期条款只规定适用条件和排期依据，未限制改期次数。"
+  },
+  {
+    "id": "H25",
+    "category": "near_no_answer",
+    "question": "企业专线凌晨断网，报障电话是多少，深夜是否有人接听热线？",
+    "expectedClauseIds": [],
+    "rationale": "断网报障条款只列报修信息和运维排查范围，没有电话或服务时段。"
+  },
+  {
+    "id": "H26",
+    "category": "near_no_answer",
+    "question": "企业专线原址提高了签约带宽，新速率从月中生效。变更后首月账单按天折算，还是一次性按整月收费？",
+    "expectedClauseIds": [],
+    "rationale": "带宽变更条款说明会确认资费和生效时间，未规定月中变更的计费方式。"
+  },
+  {
+    "id": "H27",
+    "category": "near_no_answer",
+    "question": "企业专线停用后要归还租来的设备，但电源附件坏了。赔偿按换新电源的价格计算，还是按整台设备的价格计算？",
+    "expectedClauseIds": [],
+    "rationale": "设备归还条款要求核对附件，未约定损坏赔偿的计算规则。"
+  },
+  {
+    "id": "H28",
+    "category": "unrelated_no_answer",
+    "question": "员工参加公司外地培训，差旅报销的每天餐费上限是多少？",
+    "expectedClauseIds": [],
+    "rationale": "售后知识库没有内部差旅或餐费报销制度。"
+  },
+  {
+    "id": "H29",
+    "category": "unrelated_no_answer",
+    "question": "办公楼例行健康体检的预约系统几点开放？",
+    "expectedClauseIds": [],
+    "rationale": "售后知识库没有园区体检或行政活动安排。"
+  },
+  {
+    "id": "H30",
+    "category": "unrelated_no_answer",
+    "question": "给仓库打印机重装电脑驱动，需要哪一个厂商发布的驱动版本？",
+    "expectedClauseIds": [],
+    "rationale": "售后知识库没有打印机型号、兼容性或驱动信息。"
+  }
+]

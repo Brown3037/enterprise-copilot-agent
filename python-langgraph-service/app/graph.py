@@ -72,7 +72,8 @@ def build_workflow_graph(fetch_orders, create_ticket, policy_model=None):
             return PolicyDecision(decision=allowed, explanation=explanation)
         model_input = {
             "request": state["message"],
-            "policy": state["rag_policy"],
+            "rag_policy": state["rag_policy"],
+            "consultation_policy": state.get("consultation_policy", "") if allowed == "INFO_ONLY" else "",
             "orders": [item.model_dump(mode="json") for item in ([order] if order else state["orders"])],
             "server_route": allowed,
         }
@@ -83,6 +84,7 @@ def build_workflow_graph(fetch_orders, create_ticket, policy_model=None):
                     "缺少依据时引导人工。不得声称已经建单或退款。输出 JSON，如 "
                     '{"decision":"INFO_ONLY","explanation":"请提供订单编号。"}。'
                     "decision 可取 AUTO_TICKET、HUMAN_ESCALATION、INFO_ONLY。"
+                    "consultation_policy 仅供解释咨询问题。"
                     "只有 server_route 允许时才能建议自动建单。"
                 )),
                 HumanMessage(content=json.dumps(model_input, ensure_ascii=False)),

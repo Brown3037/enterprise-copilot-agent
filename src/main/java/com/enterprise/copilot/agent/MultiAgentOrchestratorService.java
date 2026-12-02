@@ -11,15 +11,18 @@ import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.service.ChatRequestSupport;
 import com.enterprise.copilot.service.CopilotChatService;
 import com.enterprise.copilot.service.KnowledgeBaseService;
+import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.enterprise.copilot.agent.dto.ExecutionPlan.CREATE_TICKET;
 import static com.enterprise.copilot.agent.dto.ExecutionPlan.LIST_ORDERS;
 import static com.enterprise.copilot.service.ChatRequestSupport.elapsedMillis;
+import static com.enterprise.copilot.service.KnowledgeBaseService.NO_POLICY_EVIDENCE;
 
 @Service
 @RequiredArgsConstructor
@@ -47,7 +50,13 @@ public class MultiAgentOrchestratorService {
                 reply = chat.generateReply(request, trace);
                 return new MultiAgentResponse(plan, null, false, trace.peekTools(), elapsedMillis(startedAt), reply);
             }
-            ReviewedExecution reviewed = runWorkflow(request, plan, trace);
+            var specific = knowledge.buildSpecificPolicyContext(request.getMessage(), request.getUserId());
+            if (specific.filter(PolicyContext::insufficient).isPresent()) {
+                reply = NO_POLICY_EVIDENCE;
+                return new MultiAgentResponse(plan, null, false, trace.peekTools(), elapsedMillis(startedAt), reply);
+            }
+            String policy = workflowPolicy(request, plan, specific.map(PolicyContext::evidence).orElse(""));
+            ReviewedExecution reviewed = runWorkflow(request, plan, trace, policy);
             reply = reviewed.reply();
             return new MultiAgentResponse(plan, reviewed.review(), reviewed.reflected(),
                     trace.peekTools(), elapsedMillis(startedAt), reply);
@@ -59,11 +68,22 @@ public class MultiAgentOrchestratorService {
         }
     }
 
-    private ReviewedExecution runWorkflow(ChatRequest request, ExecutionPlan plan, ToolTraceContext trace) {
+    private String workflowPolicy(ChatRequest request, ExecutionPlan plan, String specificEvidence) {
+        boolean listOrders = plan.steps().contains(LIST_ORDERS);
+        boolean createsTicket = plan.steps().contains(CREATE_TICKET);
+        if (!plan.requireRagPolicy() || (!listOrders && !createsTicket && !specificEvidence.isBlank())) {
+            return specificEvidence;
+        }
+        String workflowEvidence = knowledge.buildWorkflowRagContext(request.getMessage(), request.getUserId(), listOrders);
+        if (createsTicket && workflowEvidence.isBlank()) {
+            return workflowEvidence;
+        }
+        return Stream.of(specificEvidence, workflowEvidence).filter(StringUtils::hasText).distinct()
+                .collect(Collectors.joining("\n\n"));
+    }
+
+    private ReviewedExecution runWorkflow(ChatRequest request, ExecutionPlan plan, ToolTraceContext trace, String policy) {
         String userMessage = request.getMessage();
-        String policy = plan.requireRagPolicy()
-                ? knowledge.buildWorkflowRagContext(userMessage, request.getUserId(), plan.steps().contains(LIST_ORDERS))
-                : "";
         var turn = memory.openTurn(RedisChatMemory.conversationId(request.getUserId(), request.getSessionId()));
         Execution execution = executor.executePlan(userMessage, plan, policy, turn.history(), trace);
         CriticReviewResult review = critic.review(userMessage, plan, policy, execution);

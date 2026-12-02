@@ -10,11 +10,14 @@ import com.enterprise.copilot.security.LangGraphInternalAuth;
 import com.enterprise.copilot.security.PromptGuardrailService;
 import com.enterprise.copilot.security.RateLimitExceededException;
 import com.enterprise.copilot.security.RedisRateLimiter;
+import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -25,10 +28,14 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.client.RestClient;
 
 import java.util.Map;
+import java.util.Optional;
 
+import static com.enterprise.copilot.service.KnowledgeBaseService.NO_POLICY_EVIDENCE;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -86,6 +93,46 @@ class LangGraphBridgeServiceTest {
         verify(logs).insert(audit.capture());
         assertThat(audit.getValue().getToolsInvoked()).isEqualTo("LangGraph:AUTO_TICKET");
         assertThat(audit.getValue().getUserMessage()).isEqualTo("[LangGraph] " + REQUEST);
+        python.verify();
+    }
+
+    @Test
+    void draftsHumanHandoffWithoutCallingPythonWhenASpecificDetailIsMissing() throws Exception {
+        String question = "开通云服务器后退款多久到账？";
+        when(knowledge.buildSpecificPolicyContext(question, "U1001"))
+                .thenReturn(Optional.of(new PolicyContext(true, "")));
+
+        chat(question).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.route_taken").value("HUMAN_ESCALATION"))
+                .andExpect(jsonPath("$.data.node_trace[0]").value("human_escalation"))
+                .andExpect(jsonPath("$.data.final_reply", containsString(NO_POLICY_EVIDENCE)))
+                .andExpect(jsonPath("$.data.human_review.user_id").value("U1001"))
+                .andExpect(jsonPath("$.data.human_review.reason").value(NO_POLICY_EVIDENCE))
+                .andExpect(jsonPath("$.data.human_review.status").value("DRAFT"));
+        verify(knowledge, never()).buildWorkflowRagContext(question, "U1001", true);
+        var audit = ArgumentCaptor.forClass(ChatAuditLog.class);
+        verify(logs).insert(audit.capture());
+        assertThat(audit.getValue().getToolsInvoked()).isEqualTo("LangGraph:HUMAN_ESCALATION");
+        python.verify();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "匹配的订单建单规则"})
+    void sendsConsultationEvidenceSeparatelyFromTheTicketRules(String workflowEvidence) throws Exception {
+        String question = "开软件订阅电子发票要准备什么？";
+        String guidance = "请提供订单号、抬头和邮箱。";
+        when(knowledge.buildSpecificPolicyContext(question, "U1001"))
+                .thenReturn(Optional.of(new PolicyContext(true, guidance)));
+        when(knowledge.buildWorkflowRagContext(question, "U1001", true)).thenReturn(workflowEvidence);
+        python.expect(requestTo("http://mock.example.test/workflow/execute"))
+                .andExpect(content().json(json.writeValueAsString(Map.of(
+                        "session_id", "phase8-test", "user_id", "U1001", "message", question,
+                        "rag_policy", workflowEvidence, "consultation_policy", guidance))))
+                .andRespond(withSuccess("""
+                        {"route_taken":"INFO_ONLY","node_trace":["compose_reply"],"final_reply":"已核对请求。"}
+                        """, MediaType.APPLICATION_JSON));
+
+        chat(question).andExpect(status().isOk()).andExpect(jsonPath("$.data.route_taken").value("INFO_ONLY"));
         python.verify();
     }
 

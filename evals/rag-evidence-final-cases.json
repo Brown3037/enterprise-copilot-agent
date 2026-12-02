@@ -1,0 +1,196 @@
+[
+  {
+    "id": "F01",
+    "category": "answerable",
+    "question": "云服务器开通第三天，流量账单上正好是 10GB。申请全额退款时，规则是允许用到 10GB 整，还是必须小于 10GB？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND"
+    ],
+    "rationale": "全额退款的流量条件严格低于 10GB，等于该数值不满足。"
+  },
+  {
+    "id": "F02",
+    "category": "answerable",
+    "question": "财务要给一笔软件订阅提前申请电子发票，银行已经受理转账，但订阅订单还显示没有付款成功。按政策，申请前要先达到什么付款状态？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ],
+    "rationale": "条款以软件订阅订单付款成功为电子发票的申请前提。"
+  },
+  {
+    "id": "F03",
+    "category": "answerable",
+    "question": "明年还要用这款软件订阅，只想让下一期的规格和价格变低。下周期降配和关自动续订各会改变什么，哪个对应我的规格需求？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-DOWNGRADE",
+      "CLOUD-SUBSCRIPTION-AUTORENEW"
+    ],
+    "rationale": "降配决定下周期的规格和价格，关闭自动续订决定下周期是否自动扣款，两者的处理对象不同。"
+  },
+  {
+    "id": "F04",
+    "category": "answerable",
+    "question": "云服务器还没有开通或分配资源。我看到客服已经登记退款工单，按条款是登记后就退款，还是还要经过一个审核步骤？",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND"
+    ],
+    "rationale": "条款说明先登记退款工单，退款在审核通过后才原路退回。"
+  },
+  {
+    "id": "F05",
+    "category": "answerable",
+    "question": "智能硬件买来时送了实物赠品，现在主设备在走质保换新。赠品随主商品寄回的条款，写的是整套退货还是所有售后处理都适用？",
+    "expectedClauseIds": [
+      "HARDWARE-GIFT-RETURN"
+    ],
+    "rationale": "赠品随寄条款的适用前提是整套智能硬件符合退货条件。"
+  },
+  {
+    "id": "F06",
+    "category": "answerable",
+    "question": "智能硬件箱贴和机身的序列号不一样，申请核查前我只拍了机器背面的编号。材料还缺另一处编号的照片吗？",
+    "expectedClauseIds": [
+      "HARDWARE-SERIAL-MISMATCH"
+    ],
+    "rationale": "条款要求拍摄机身和外包装两处序列号并提交订单编号。"
+  },
+  {
+    "id": "F07",
+    "category": "answerable",
+    "question": "智能硬件运到时箱子没有压痕，开箱却看到机身边框有明显的运输变形。只有外包装损坏才适用运输损伤核验吗？",
+    "expectedClauseIds": [
+      "HARDWARE-SHIPPING-DAMAGE"
+    ],
+    "rationale": "机身存在明显运输损伤也是独立的适用情形，条款未要求外包装同时有损。"
+  },
+  {
+    "id": "F08",
+    "category": "answerable",
+    "question": "智能硬件是一年内的非人为故障，我已经登记了换新申请。政策规定免费换新是在售后审核之前还是之后安排？",
+    "expectedClauseIds": [
+      "HARDWARE-WARRANTY"
+    ],
+    "rationale": "质保条款明确经售后审核后免费更换全新设备。"
+  },
+  {
+    "id": "F09",
+    "category": "answerable",
+    "question": "企业专线施工队已经进了机房，但还没动工。只看施工前改期条款，这时还符合人员尚未进场的条件吗？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE"
+    ],
+    "rationale": "这项改期条款的条件是施工人员尚未进场，而不是尚未实际动工。"
+  },
+  {
+    "id": "F10",
+    "category": "answerable",
+    "question": "企业专线还在同一地址，只希望调整签约带宽。要先协调谁来核对合同变更条件和现有接入资源？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ],
+    "rationale": "条款明确由客户经理先核对接入资源和合同变更条件。"
+  },
+  {
+    "id": "F11",
+    "category": "answerable",
+    "question": "企业专线停用后要交回租来的路由器，仓库里有两台同型号的设备。按归还条款，交附件之前用什么唯一标识核对要归还的那台？",
+    "expectedClauseIds": [
+      "DEDICATED-DEVICE-RETURN"
+    ],
+    "rationale": "归还流程要求按交接清单核对设备序列号，而非只核对型号。"
+  },
+  {
+    "id": "F12",
+    "category": "answerable",
+    "question": "两个办公室的企业专线一个完全连不上，另一个能用但跑不满带宽。接入设备指示灯状态和有线直连测速结果，分别对应哪项售后流程？",
+    "expectedClauseIds": [
+      "DEDICATED-OUTAGE-REPORT",
+      "DEDICATED-SPEED-TEST"
+    ],
+    "rationale": "指示灯状态用于断网报障，有线直连测速记录用于带宽核验。"
+  },
+  {
+    "id": "F13",
+    "category": "near_no_answer",
+    "question": "云服务器开通后申请全额退款，10GB 的流量门槛会把内网传输和公网出流量都算进去吗？",
+    "expectedClauseIds": [],
+    "rationale": "退款条款只规定流量消耗低于 10GB，未说明统计网络类型或流量方向。"
+  },
+  {
+    "id": "F14",
+    "category": "near_no_answer",
+    "question": "准备下周期给软件订阅降配，旧周期还有一周。要赶上下期生效，最晚必须提前几个自然日提交申请？",
+    "expectedClauseIds": [],
+    "rationale": "降配条款规定生效周期，未给出申请提前量或截止日期。"
+  },
+  {
+    "id": "F15",
+    "category": "near_no_answer",
+    "question": "云服务器迁移任务未开始，技术支持帮我把预约改到了周五。改期成功后能在哪个页面撤销这次改期？",
+    "expectedClauseIds": [],
+    "rationale": "迁移条款说明如何重新选择窗口，未规定改期成功后的撤销入口。"
+  },
+  {
+    "id": "F16",
+    "category": "near_no_answer",
+    "question": "软件订阅电子发票已经发到邮箱了，邮件中的票据下载链接会保留多少天？",
+    "expectedClauseIds": [],
+    "rationale": "发票条款说明申请条件和所需资料，未规定下载链接的有效期。"
+  },
+  {
+    "id": "F17",
+    "category": "near_no_answer",
+    "question": "智能硬件收到后第一次通电就坏了，我想线下送检。你们认可的到店检测网点有哪些，分别在哪些地址？",
+    "expectedClauseIds": [],
+    "rationale": "首次通电条款说明售后核对后安排检测，未给出线下网点和地址。"
+  },
+  {
+    "id": "F18",
+    "category": "near_no_answer",
+    "question": "过保的智能硬件已经付费修好，维修点换过一块电路板。如果这个新换的部件再次损坏，付费维修附带的免费返修期限是多久？",
+    "expectedClauseIds": [],
+    "rationale": "过保维修条款没有规定维修后部件的保障或免费返修期限。"
+  },
+  {
+    "id": "F19",
+    "category": "near_no_answer",
+    "question": "智能硬件的七天无理由退货已经批准，买的时候用了分期。还有没扣的月供会自动停止吗，还是要我另行处理分期合同？",
+    "expectedClauseIds": [],
+    "rationale": "七天无理由退换条款未约定分期付款后的退货结算和剩余月供处理。"
+  },
+  {
+    "id": "F20",
+    "category": "near_no_answer",
+    "question": "已开通的企业专线正在办迁址，新旧办公室要并行办公两周。迁移过程中能同时保留新址和旧址的网络接入吗？",
+    "expectedClauseIds": [],
+    "rationale": "迁址条款写明勘察和提供预计方案，未规定两个地址能否并行联网。"
+  },
+  {
+    "id": "F21",
+    "category": "near_no_answer",
+    "question": "企业专线走带宽测速核验时，有指定的测速服务器域名和每次测速必须持续的时长吗？",
+    "expectedClauseIds": [],
+    "rationale": "测速条款只规定有线直连和保存测试记录，未指定服务器或单次测试时长。"
+  },
+  {
+    "id": "F22",
+    "category": "near_no_answer",
+    "question": "企业专线已经完工，客户经理在做售后人工评估。如果评估确认可以退部分款，退款比例按剩余合同金额的百分之多少计算？",
+    "expectedClauseIds": [],
+    "rationale": "完工条款只说明自助退款限制和人工评估途径，未规定人工退款的金额比例。"
+  },
+  {
+    "id": "F23",
+    "category": "unrelated_no_answer",
+    "question": "园区员工食堂星期日向随行的家属开放吗？",
+    "expectedClauseIds": [],
+    "rationale": "售后知识库没有园区食堂开放安排。"
+  },
+  {
+    "id": "F24",
+    "category": "unrelated_no_answer",
+    "question": "公司的图书阅览室借书最长能借多少天，还可以续借几次？",
+    "expectedClauseIds": [],
+    "rationale": "售后知识库未收录图书借阅制度。"
+  }
+]

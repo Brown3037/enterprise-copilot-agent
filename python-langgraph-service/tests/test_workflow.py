@@ -1,3 +1,4 @@
+import json
 from unittest.mock import Mock, patch
 
 import pytest
@@ -96,10 +97,30 @@ def test_java_rejection_after_read_is_escalated(callbacks):
     callbacks[1].invoke.assert_called_once()
 
 
-def test_missing_policy_escalates_without_writing(callbacks):
-    response = execute(callbacks, payload(policy=""))
+@pytest.mark.parametrize("consultation_policy", ["", POLICY])
+def test_missing_policy_escalates_without_writing(callbacks, consultation_policy):
+    response = execute(callbacks, {**payload(policy=""), "consultation_policy": consultation_policy})
     assert response.status_code == 200
     assert response.json()["route_taken"] == "HUMAN_ESCALATION"
+    callbacks[1].invoke.assert_not_called()
+
+
+def test_live_model_can_use_consultation_evidence_without_order_policy(callbacks):
+    guidance = "申请软件订阅电子发票需提供订单号、发票抬头和电子邮箱。"
+    question = "开软件订阅电子发票要准备什么？"
+    model = Mock()
+    model.invoke.return_value = PolicyDecision(decision="INFO_ONLY", explanation=guidance)
+
+    response = execute(callbacks, {**payload(question, policy=""), "consultation_policy": guidance},
+                       mode="live", model=model)
+
+    assert response.status_code == 200
+    assert response.json()["route_taken"] == "INFO_ONLY"
+    assert response.json()["final_reply"] == guidance
+    model_input = json.loads(model.invoke.call_args.args[0][-1].content)
+    assert model_input["server_route"] == "INFO_ONLY"
+    assert model_input["rag_policy"] == ""
+    assert model_input["consultation_policy"] == guidance
     callbacks[1].invoke.assert_not_called()
 
 

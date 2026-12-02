@@ -27,7 +27,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class KnowledgeBaseService {
 
-    public static final String NO_POLICY_EVIDENCE = "当前知识库没有找到足够的政策依据。请补充商品类型、订单号或具体售后问题，也可以联系人工客服核实。";
+    public static final String NO_POLICY_EVIDENCE =
+            "当前售后政策缺少足够依据来核验您问到的条件。请联系人工客服，提供订单号和需要核验的问题。本次未创建工单。";
     private static final double CONFIDENCE_THRESHOLD = 0.65;
     private static final int VECTOR_TOP_K = 5;
     private static final int RESULT_LIMIT = 2;
@@ -55,14 +56,37 @@ public class KnowledgeBaseService {
     private final BizOrderMapper orders;
 
     public List<PolicyHit> retrieveRelevantPolicies(String question) {
+        return PolicyEvidenceCheck.supportedEvidence(PolicyEvidenceCheck.requestedConditions(normalize(question)),
+                retrievePolicyCandidates(question));
+    }
+
+    List<PolicyHit> retrievePolicyCandidates(String question) {
         return retrieve(question, Set.of());
     }
 
     public PolicyContext buildRagContext(String question, String userId) {
-        boolean needsPolicy = requiresPolicy(question);
-        if (!needsPolicy) {
+        String normalized = normalize(question);
+        if (isTicketStatusQuery(normalized)) {
             return new PolicyContext(false, "");
         }
+        var conditions = PolicyEvidenceCheck.requestedConditions(normalized);
+        if (conditions.isEmpty() && !requiresPolicy(normalized)) {
+            return new PolicyContext(false, "");
+        }
+        return buildRagContext(question, userId, conditions);
+    }
+
+    public Optional<PolicyContext> buildSpecificPolicyContext(String question, String userId) {
+        String normalized = normalize(question);
+        if (isTicketStatusQuery(normalized)) {
+            return Optional.empty();
+        }
+        var conditions = PolicyEvidenceCheck.requestedConditions(normalized);
+        return conditions.isEmpty() ? Optional.empty() : Optional.of(buildRagContext(question, userId, conditions));
+    }
+
+    private PolicyContext buildRagContext(String question, String userId,
+                                          List<List<PolicyEvidenceCheck.Condition>> conditions) {
         List<BizOrder> ownedOrders = findOwnedOrders(question, userId);
         Set<ProductFamily> orderFamilies = ownedOrders.stream()
                 .map(order -> ProductFamily.forProduct(order.getProductName()))
@@ -72,10 +96,7 @@ public class KnowledgeBaseService {
                 .map(order -> order.getProductName() + " " + order.getStatus())
                 .collect(Collectors.joining(" "));
         String retrievalQuery = ORDER_NUMBER.matcher(question).replaceAll("订单") + " " + orderFacts;
-        List<PolicyHit> evidence = retrieve(retrievalQuery, orderFamilies);
-        if (evidence.isEmpty()) {
-            return new PolicyContext(true, "");
-        }
+        var evidence = PolicyEvidenceCheck.supportedEvidence(conditions, retrieve(retrievalQuery, orderFamilies));
         return new PolicyContext(true, formatEvidence(evidence));
     }
 
@@ -201,14 +222,14 @@ public class KnowledgeBaseService {
                 .stream().filter(order -> userId.equals(order.getUserId())).toList();
     }
 
-    private static boolean requiresPolicy(String question) {
-        String text = normalize(question);
-        if (text.contains("工单") && (text.contains("查询") || text.contains("状态") || text.contains("进度"))
-                && !(text.contains("创建") || text.contains("申请") || text.contains("提交"))) {
-            return false;
-        }
+    private static boolean requiresPolicy(String text) {
         return !groups(text, ACTIONS).isEmpty()
                 || POLICY_TOPICS.stream().anyMatch(text::contains);
+    }
+
+    private static boolean isTicketStatusQuery(String text) {
+        return text.contains("工单") && (text.contains("查询") || text.contains("状态") || text.contains("进度"))
+                && !(text.contains("创建") || text.contains("申请") || text.contains("提交"));
     }
 
     private static ProductFamily product(Document document) {

@@ -1,0 +1,130 @@
+package com.enterprise.copilot.service;
+
+import com.enterprise.copilot.service.KnowledgeBaseService.PolicyHit;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.regex.Pattern;
+
+/** Checks whether the retrieved text supports a specific detail requested by the customer. */
+final class PolicyEvidenceCheck {
+
+    private static final Pattern QUESTION_PARTS = Pattern.compile("[。!?；;\\r\\n]+");
+    private static final String NUMBER = "(?:\\d{1,8}(?:\\.\\d{1,4})?|[零一二两三四五六七八九十百半]{1,12})";
+    private static final String DURATION = NUMBER + "\\s*(?:个)?(?:工作日|自然日|小时|分钟|天|日|周|月|年)";
+    private static final String TIME_QUESTION = "多久|多长时间|等多长|几(?:个)?(?:工作日|自然日|小时|天|周|月)"
+            + "|多少(?:个)?(?:工作日|小时|天|日)|何时|什么时候|哪天|几时|最晚|最迟|"
+            + "(?:时限|时效|期限|周期)(?:要求|限制)?(?:为|是|有)?(?:多少|多长|什么|多久|$)|"
+            + DURATION + "(?:之内|以内|内|\\s*(?:还是|或))";
+    private static final String AMOUNT = "\\d{1,8}(?:\\.\\d{1,4})?\\s*(?:元|%|折)";
+    private static final String AMOUNT_QUESTION = "多少钱|多少(?:元|钱|费用)|具体(?:金额|价格|额度)|(?:价格|金额|额度)是?多少|"
+            + "收费标准|计费标准|价目|补偿标准|赔付标准|收费多少|收多少|扣多少|赔多少|退多少|补多少|"
+            + "怎么算|如何计算|按.{0,14}(?:来?算|计算|折算|收费|计费)";
+    private static final String DETAIL_QUESTION = "是否|能否|能不能|可不可以|可以|有无|有没有|会不会|要不要|"
+            + "什么|哪些|多少|还是|怎么|如何|哪(?:个|种)|几个|支持|谁负责|谁承担|由谁";
+    private static final List<Condition> CONDITIONS = List.of(
+            fact("税率|税点|税额", "(?:税率|税点|税额)[^。;]{0,16}" + AMOUNT + "|免税|零税率"),
+            fact("(?:发票|开票).{0,14}(?:金额|实付|实收)|(?:金额|实付).{0,12}(?:发票|开票)",
+                    "(?:发票|开票)[^。;]{0,22}(?:已支付金额|实付金额)|(?:已支付金额|实付金额)[^。;]{0,18}(?:发票|开票)"),
+            namedDetail("纸质发票|纸票|红冲|冲红|红字发票|发票.{0,8}(?:换开|重开|重寄)|(?:换开|重开|重寄).{0,8}发票"),
+            namedDetail("备用机|备机|代用机|替用设备"),
+            namedDetail("\\b(?:KMS|BGP|ASN)\\b|密钥规格|密钥长度|加密算法|波特率|校验位|串口参数"),
+            namedDetail("来回运费|往返运费|回寄运费|寄回运费|运费|邮费|包邮|运保费"),
+            namedDetail("检测费|检测费用|检测收费|检修费"),
+            namedDetail("上门取件|上门取货|取件服务|上门回收"),
+            namedDetail("自动备份|定期备份|快照加密|跨区域快照|保留份数|快照容量"),
+            namedDetail("测速达标率|达标比率|达标比例|达标百分比|最低达标|最低保障速率"),
+            namedDetail("免违约金|违约金|押金|保证金|滞纳金"),
+            namedDetail("线上入口|自助入口|在线入口|提交入口|工单入口"),
+            namedDetail("公章|盖章|申请书|签字|营业执照|身份证|合同原件"),
+            namedDetail("更换收货地址|变更收货地址|不同的收货地址|改寄|改配送地址"),
+            namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修"),
+            namedDetail("转给|转让|转赠|共享额度|跨账号"),
+            namedDetail("补发整机|整机补发|新标签|重新贴标|补寄标签|更换标签"),
+            namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址"),
+            fact(near("电话|热线|联系号码", DETAIL_QUESTION + "|几点|工作时间|服务时段|24\\s*小时"),
+                    near("电话|热线|联系号码", "\\d{3,4}(?:[ -]?\\d){4,11}|全天|24\\s*小时|(?:工作|服务)时段")),
+            fact("(?:最多|最少|上限|下限).{0,12}(?:几|多少)次|(?:改期|申请|重试|更换|补发).{0,9}(?:几|多少)次",
+                    "(?:最多|最少|上限|下限|限).{0,8}" + NUMBER + "\\s*次|不限次数|无次数限制"),
+            fact(near("保修|质保|保留期|有效期", "重新(?:起算|计算|开始|算)|沿用.{0,8}(?:到期日|期限)|从.{0,12}(?:起算|重新算)"),
+                    near("保修|质保|保留期|有效期", "重新(?:起算|计算|开始|算)|沿用.{0,8}(?:到期日|期限)|不重新计算")),
+            fact(near("折算|计费|收费|价格|赔偿|赔付|折扣|折旧", AMOUNT_QUESTION + "|按天|按月|整月"),
+                    near("折算|计费|收费|价格|赔偿|赔付|折扣|折旧", AMOUNT + "|按日|按天|按月|按实际支付|按原价|免收")),
+            fact(near("恢复流量费|恢复费用|费率|每\\s*GB", AMOUNT_QUESTION + "|收费|每\\s*GB"),
+                    near("恢复流量|恢复费用|费率|GB", AMOUNT + "|免收|免费")),
+            fact(near("重复(?:扣款|入账)|退款|退费|款项", "原路退回.{0,16}(?:还是|或者)|转为(?:服务|账户)余额|"
+                            + "退还渠道|(?:退到|退回到)(?:哪|什么)"),
+                    "原路退回|折算[^。;]{0,16}账户余额|退回至原(?:付款|支付)账户"),
+            fact(near("到账|入账|打款|收到退款|款项退回|原路退回|退回原.{0,12}账户", TIME_QUESTION)
+                            + "|(?:退款|退费)(?:要|需要)?多久",
+                    near("到账|入账|打款|原路退回|款项退回", DURATION)),
+            timing("办结|结案|最终处理|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果",
+                    "办结|结案|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果"),
+            timing("核实|核查|响应|受理|首次回复|首次反馈", "核实|核查|响应|受理|首次回复|首次反馈"),
+            timing("修复|修好|恢复联网|恢复上网|恢复连网|网络恢复", "修复|修好|恢复联网|恢复上网|恢复连网|网络恢复"),
+            timing("补发|送达|寄到|收到(?:电子)?发票|开出(?:电子)?发票|开具(?:电子)?发票|出发票|发票发出|寄修返回|寄回|寄出",
+                    "补发|送达|寄到|开具(?:电子)?发票|发票发出|寄回|寄出"),
+            timing("迁址|搬迁|迁移|新址开通|重新接通", "迁址|搬迁|迁移|新址开通|重新接通"),
+            timing("停用后归还|归还|交回|归还设备", "归还|交回"),
+            timing("申报|报损|索赔", "申报|报损|索赔"),
+            timing("质保|保修", "质保|保修|换新"),
+            timing("退换货|无理由退货", "退换货|无理由退货"),
+            timing("快照保留|快照有效|保留期", "快照[^。;]{0,12}(?:保留|有效)|保留期"),
+            fact(near("降配|新规格|新价格|生效", TIME_QUESTION + "|哪个(?:订阅)?周期|哪一期"),
+                    near("降配|新规格|新价格|生效", DURATION + "|下一订阅周期|下周期|到期")),
+            fact(near("补偿|赔付|赔偿|服务额度", AMOUNT_QUESTION + "|比例|每小时(?:赔|补)"),
+                    near("补偿|赔付|赔偿|服务额度", AMOUNT + "|无补偿|不予赔付")),
+            fact(near("维修|检测|更换|迁址|改期|带宽|资费|报价|补发", AMOUNT_QUESTION + "|收费多少|费率"),
+                    near("维修|检测|更换|迁址|改期|带宽|资费|报价|补发", AMOUNT + "|免收|免费")),
+            fact(near("赠品|退款|退费", "扣(?:多少|多少钱|款标准)|折价|分摊价|扣减"),
+                    near("扣款|扣减|折价|分摊价", AMOUNT + "|不扣款")),
+            fact(near("退款|退费", "退多少|退款比例|退款金额|百分之多少|退百分之|退几成|能退几成|退多少钱"),
+                    near("退款|退费", AMOUNT + "|全额|不支持.{0,8}退款")),
+            fact(near("签约带宽|签约速率|测速|实际速率|网速", "多少个百分点|多少百分比|异常阈值|异常比例"),
+                    near("签约带宽|签约速率|测速|实际速率|网速", NUMBER + "\\s*(?:%|个百分点)")),
+            fact("(?:需要|要|该|必须)(?:先)?(?:提供|提交|准备|带|携带|保留|拍摄|留存|记录).{0,6}(?:什么|哪些|哪几)"
+                            + "|(?:提供|准备|保留|提交)(?:哪些|什么).{0,5}(?:材料|信息|资料|凭证|证据)",
+                    "(?:提供|准备|保留|提交|凭|拍摄|记录|留存|核对)[^。;]{0,22}"
+                            + "(?:编号|单号|流水号|序列号|地址|证据|视频|照片|时间|运单|抬头|邮箱|状态|凭证|结果|清单|包装|信息)")
+    );
+
+    private PolicyEvidenceCheck() {
+    }
+
+    static List<List<Condition>> requestedConditions(String normalizedQuestion) {
+        return Arrays.stream(QUESTION_PARTS.split(normalizedQuestion))
+                .map(part -> CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).toList())
+                .filter(conditions -> !conditions.isEmpty()).toList();
+    }
+
+    static List<PolicyHit> supportedEvidence(List<List<Condition>> requirements, List<PolicyHit> candidates) {
+        if (requirements.isEmpty() || candidates.isEmpty()) {
+            return candidates;
+        }
+        var evidence = candidates.stream().map(PolicyHit::content).map(KnowledgeBaseService::normalize).toList();
+        // Each question part needs one coherent policy excerpt. Facts in separate parts can use different excerpts.
+        boolean supported = requirements.stream().allMatch(part -> evidence.stream()
+                .anyMatch(text -> part.stream().allMatch(condition -> condition.evidence().matcher(text).find())));
+        return supported ? candidates : List.of();
+    }
+
+    private static Condition timing(String requestedEvent, String statedEvent) {
+        return fact(near(requestedEvent, TIME_QUESTION), near(statedEvent, DURATION));
+    }
+
+    private static Condition namedDetail(String terms) {
+        return fact(near(terms, DETAIL_QUESTION) + "|(?:" + terms + ")\\s*$", terms);
+    }
+
+    private static Condition fact(String request, String evidence) {
+        return new Condition(Pattern.compile(request), Pattern.compile(evidence));
+    }
+
+    private static String near(String first, String second) {
+        String gap = "[^。;?!\\r\\n]{0,22}";
+        return "(?:" + first + ")" + gap + "(?:" + second + ")|(?:" + second + ")" + gap + "(?:" + first + ")";
+    }
+
+    record Condition(Pattern request, Pattern evidence) {
+    }
+}

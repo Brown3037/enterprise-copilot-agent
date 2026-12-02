@@ -17,6 +17,7 @@ import com.enterprise.copilot.service.AfterSalesTicketService;
 import com.enterprise.copilot.service.ChatRequestSupport;
 import com.enterprise.copilot.service.CopilotChatService;
 import com.enterprise.copilot.service.KnowledgeBaseService;
+import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
 import com.enterprise.copilot.service.LangGraphBridgeService;
 import com.enterprise.copilot.tools.CustomerServiceTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -46,6 +47,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
+import static com.enterprise.copilot.service.KnowledgeBaseService.NO_POLICY_EVIDENCE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -117,7 +119,10 @@ class MultiAgentWorkflowTest {
 
     @Test
     void returnsPlanReviewAndActualTicketForApprovedWorkflow() throws Exception {
-        expectExecution(this::ticketReply);
+        String specificEvidence = "当前轮咨询条款";
+        when(knowledge.buildSpecificPolicyContext(REQUEST, "U1001"))
+                .thenReturn(Optional.of(new PolicyContext(true, specificEvidence)));
+        expectExecution(this::ticketReply, specificEvidence + "\n\n" + POLICY);
         expectCritic(true);
 
         expectWorkflowResponse(send(REQUEST), false, true)
@@ -129,7 +134,7 @@ class MultiAgentWorkflowTest {
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void reflectsOnceWithoutReplayingTools(boolean secondReviewApproves) throws Exception {
-        expectExecution(() -> "退款工单已登记。");
+        expectExecution(() -> "退款工单已登记。", POLICY);
         expectCritic(false);
         upstream.expect(requestTo("https://mock.example.test/v1/chat/completions"))
                 .andExpect(jsonPath("$.tools").doesNotExist())
@@ -169,8 +174,32 @@ class MultiAgentWorkflowTest {
     }
 
     @Test
+    void transfersWhenThePolicyLacksASpecificDetailBeforeExecutingThePlan() throws Exception {
+        String question = "先查订单 ORD-2026001，再告诉我退款多久到账。";
+        when(knowledge.buildSpecificPolicyContext(question, "U1001"))
+                .thenReturn(Optional.of(new PolicyContext(true, "")));
+        jsonRole("Planner").andRespond(text(() -> WORKFLOW_PLAN));
+
+        String response = send(question).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+        var data = json.readTree(response).path("data");
+        assertThat(data.path("plan").path("intentType").asText()).isEqualTo("MULTI_STEP_WORKFLOW");
+        assertThat(data.path("review").isNull()).isTrue();
+        assertThat(data.path("reflectionTriggered").asBoolean()).isFalse();
+        assertThat(data.path("toolsInvoked").asText()).isEqualTo("NONE");
+        assertThat(data.path("finalReply").asText()).isEqualTo(NO_POLICY_EVIDENCE);
+        verifyNoInteractions(orders, tickets, chat, memory);
+        var row = ArgumentCaptor.forClass(ChatAuditLog.class);
+        verify(audit).insert(row.capture());
+        assertThat(row.getValue().getAssistantReply()).isEqualTo(NO_POLICY_EVIDENCE);
+        upstream.verify();
+    }
+
+    @Test
     void leavesWriteToolUnavailableWhenPolicyEvidenceIsMissing() throws Exception {
         when(knowledge.buildWorkflowRagContext(REQUEST, "U1001", true)).thenReturn("");
+        when(knowledge.buildSpecificPolicyContext(REQUEST, "U1001"))
+                .thenReturn(Optional.of(new PolicyContext(true, "仅供咨询的售后说明")));
         jsonRole("Planner").andRespond(text(() -> WORKFLOW_PLAN));
         upstream.expect(requestTo("https://mock.example.test/v1/chat/completions"))
                 .andExpect(jsonPath("$.tools[0].function.name").value("listUserOrders"))
@@ -200,10 +229,10 @@ class MultiAgentWorkflowTest {
         upstream.verify();
     }
 
-    private void expectExecution(Supplier<String> draft) {
+    private void expectExecution(Supplier<String> draft, String expectedPolicy) {
         jsonRole("Planner").andRespond(text(() -> WORKFLOW_PLAN));
         upstream.expect(requestTo("https://mock.example.test/v1/chat/completions"))
-                .andExpect(jsonPath("$.messages[0].content", containsString("CLOUD-PENDING-REFUND")))
+                .andExpect(jsonPath("$.messages[0].content", containsString(expectedPolicy)))
                 .andExpect(jsonPath("$.tools[0].function.name").value("listUserOrders"))
                 .andExpect(jsonPath("$.tools[1].function.name").value("createAfterSalesTicket"))
                 .andExpect(jsonPath("$.tools[2]").doesNotExist())

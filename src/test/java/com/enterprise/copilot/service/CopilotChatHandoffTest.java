@@ -1,17 +1,22 @@
 package com.enterprise.copilot.service;
 
+import com.enterprise.copilot.config.RagConfig;
 import com.enterprise.copilot.dto.ChatRequest;
 import com.enterprise.copilot.entity.ChatAuditLog;
+import com.enterprise.copilot.mapper.BizOrderMapper;
 import com.enterprise.copilot.mapper.ChatAuditLogMapper;
 import com.enterprise.copilot.security.PromptGuardrailService;
 import com.enterprise.copilot.security.RateLimitExceededException;
 import com.enterprise.copilot.security.RedisRateLimiter;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.core.io.ClassPathResource;
 
+import java.nio.file.Path;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -105,6 +110,31 @@ class CopilotChatHandoffTest {
                 .isInstanceOf(RateLimitExceededException.class);
 
         verifyNoInteractions(model, knowledge, logs);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void relatedInvoiceClauseWithoutTheTaxRateReturnsHandoffBeforeModelUse(boolean stream, @TempDir Path cache) {
+        var config = new RagConfig();
+        var corpus = new PolicyCorpus(new ClassPathResource("docs/after_sales_policy.md"), cache,
+                config.policyTextSplitter(), config.knowledgeEmbedding("", "", "", ""));
+        corpus.reload();
+        var realKnowledge = new KnowledgeBaseService(corpus, mock(BizOrderMapper.class));
+        var requests = new ChatRequestSupport(logs, limiter, new PromptGuardrailService(), "sk-placeholder");
+        var chat = new CopilotChatService(model, realKnowledge, requests);
+        var request = request("软件订阅开具电子专用发票时，适用的税率是多少？");
+        assertThat(realKnowledge.retrievePolicyCandidates(request.getMessage())).anySatisfy(hit ->
+                assertThat(hit.metadata().get("clause")).isEqualTo("CLOUD-SUBSCRIPTION-INVOICE"));
+
+        String reply = stream ? chat.chatStream(request).single().block(Duration.ofSeconds(5)) : chat.chatSync(request);
+
+        assertThat(reply).isEqualTo(KnowledgeBaseService.NO_POLICY_EVIDENCE);
+        verifyNoInteractions(model);
+        verify(limiter).acquire(USER);
+        var audit = ArgumentCaptor.forClass(ChatAuditLog.class);
+        verify(logs).insert(audit.capture());
+        assertThat(audit.getValue().getAssistantReply()).isEqualTo(reply);
+        assertThat(audit.getValue().getToolsInvoked()).isEqualTo("NONE");
     }
 
     private void assertHandoff(ChatRequest request, String reply) {

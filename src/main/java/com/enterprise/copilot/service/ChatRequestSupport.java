@@ -38,6 +38,10 @@ public class ChatRequestSupport {
 
     public void check(ChatRequest request) {
         checkInput(request);
+        requireModel();
+    }
+
+    void requireModel() {
         if (!modelConfigured) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "模型 API Key 尚未配置");
         }

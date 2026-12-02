@@ -14,6 +14,7 @@ class WorkflowRequest(BaseModel):
     user_id: str = Field(min_length=1, max_length=32)
     message: str = Field(min_length=1, max_length=2000)
     rag_policy: str = ""
+    consultation_policy: str = ""
 
     @field_validator("session_id", "user_id", "message")
     @classmethod
@@ -68,6 +69,7 @@ class WorkflowState(TypedDict, total=False):
     user_id: str
     message: str
     rag_policy: str
+    consultation_policy: str
     orders: list[Order]
     target_order_no: str | None
     ticket_request: TicketRequest | None
