@@ -7,14 +7,21 @@ import com.enterprise.copilot.mapper.BizOrderMapper;
 import com.enterprise.copilot.mapper.ServiceTicketMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -22,10 +29,12 @@ public class AfterSalesTicketService {
 
     private static final ZoneId BUSINESS_TIME_ZONE = ZoneId.of("Asia/Shanghai");
     private static final int TICKET_NUMBER_ATTEMPTS = 8;
+    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[A-Za-z0-9._:-]{1,128}");
 
     private final BizOrderMapper bizOrderMapper;
     private final ServiceTicketMapper serviceTicketMapper;
     private final KnowledgeBaseService knowledgeBaseService;
+    private final JdbcTemplate jdbc;
 
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public String createTicket(String userId, String orderNo, String ticketType, String reason) {
@@ -35,6 +44,64 @@ public class AfterSalesTicketService {
     @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
     public TicketResult createWorkflowTicket(String userId, String orderNo, String ticketType, String reason) {
         return submit(userId, orderNo, ticketType, reason, true);
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED, rollbackFor = Exception.class)
+    public TicketResult createWorkflowTicket(String userId, String orderNo, String ticketType, String reason,
+                                            String idempotencyKey) {
+        if (idempotencyKey == null || !IDEMPOTENCY_KEY.matcher(idempotencyKey).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key 格式无效");
+        }
+        byte[] user = userId.getBytes(StandardCharsets.UTF_8);
+        byte[] key = idempotencyKey.getBytes(StandardCharsets.US_ASCII);
+        String normalizedReason = reason.strip();
+        byte[] hash = requestHash(orderNo, ticketType, normalizedReason);
+
+        // The unique row serializes retries before they can enter the order-level transaction logic.
+        jdbc.update("""
+                INSERT INTO service_ticket_request (user_id, idempotency_key, request_hash)
+                VALUES (?, ?, ?)
+                ON DUPLICATE KEY UPDATE request_hash = service_ticket_request.request_hash
+                """, user, key, hash);
+        var stored = jdbc.queryForObject("""
+                SELECT request_hash, ticket_no, response_status, response_message
+                FROM service_ticket_request WHERE user_id = ? AND idempotency_key = ?
+                FOR UPDATE
+                """, (row, index) -> {
+            String ticketNo = row.getString("ticket_no");
+            TicketResult receipt = ticketNo == null ? null : new TicketResult(
+                    TicketStatus.valueOf(row.getString("response_status")), ticketNo, row.getString("response_message"));
+            return new StoredRequest(row.getBytes("request_hash"), receipt);
+        }, user, key);
+        if (!MessageDigest.isEqual(hash, stored.hash())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "该 Idempotency-Key 已用于不同的建单请求");
+        }
+        if (stored.receipt() != null) {
+            return stored.receipt();
+        }
+
+        TicketResult result = submit(userId, orderNo, ticketType, normalizedReason, true);
+        if (result.ticketNo() == null) {
+            jdbc.update("DELETE FROM service_ticket_request WHERE user_id = ? AND idempotency_key = ?", user, key);
+        } else {
+            jdbc.update("""
+                    UPDATE service_ticket_request SET ticket_no = ?, response_status = ?, response_message = ?
+                    WHERE user_id = ? AND idempotency_key = ?
+                    """, result.ticketNo(), result.status().name(), result.message(), user, key);
+        }
+        return result;
+    }
+
+    private static byte[] requestHash(String orderNo, String ticketType, String reason) {
+        String payload = orderNo.length() + ":" + orderNo + ticketType.length() + ":" + ticketType + reason;
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(payload.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    private record StoredRequest(byte[] hash, TicketResult receipt) {
     }
 
     private TicketResult submit(String userId, String orderNo, String ticketType, String reason, boolean workflow) {

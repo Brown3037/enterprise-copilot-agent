@@ -299,6 +299,24 @@ class RbacSecurityTest {
     }
 
     @Test
+    void internalTicketCallbackForwardsTheIdempotencyKeyAfterAuthenticating() throws Exception {
+        String idempotencyKey = "Refund:Workflow-01";
+        mvc.perform(post("/api/internal/tickets").header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON).content(INTERNAL_TICKET))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(tickets);
+
+        when(tickets.createWorkflowTicket("U1001", "ORD-2026001", "REFUND", "Cancelled", idempotencyKey))
+                .thenReturn(new AfterSalesTicketService.TicketResult(
+                        AfterSalesTicketService.TicketStatus.CREATED, "TKT-TEST", "Created"));
+        mvc.perform(post("/api/internal/tickets").header(HttpHeaders.AUTHORIZATION, "Bearer workflow-test")
+                        .header("Idempotency-Key", idempotencyKey)
+                        .contentType(MediaType.APPLICATION_JSON).content(INTERNAL_TICKET))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.ticketNo").value("TKT-TEST"));
+        verify(tickets).createWorkflowTicket("U1001", "ORD-2026001", "REFUND", "Cancelled", idempotencyKey);
+    }
+
+    @Test
     void publicHealthOnlyReturnsDependencyStatus() throws Exception {
         when(jdbc.queryForObject("SELECT 1", Integer.class)).thenReturn(1);
         when(redis.execute(ArgumentMatchers.<RedisCallback<String>>any())).thenReturn("PONG");

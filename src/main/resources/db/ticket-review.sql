@@ -28,3 +28,13 @@ CREATE TABLE IF NOT EXISTS service_notification (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     INDEX idx_notification_recipient_latest (recipient_user_id, id)
 ) ENGINE=InnoDB COMMENT='客户站内工单通知';
+
+CREATE TABLE IF NOT EXISTS service_ticket_request (
+    user_id VARBINARY(128) NOT NULL,
+    idempotency_key VARBINARY(128) NOT NULL,
+    request_hash BINARY(32) NOT NULL,
+    ticket_no VARCHAR(32),
+    response_status VARCHAR(20),
+    response_message VARCHAR(512),
+    PRIMARY KEY (user_id, idempotency_key)
+) ENGINE=InnoDB COMMENT='售后工单请求幂等回执';

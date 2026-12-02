@@ -29,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.openai.api.OpenAiApi;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseActions;
 import org.springframework.test.web.client.ResponseCreator;
@@ -88,7 +89,8 @@ class MultiAgentWorkflowTest {
         var model = OpenAiChatModel.builder().openAiApi(OpenAiApi.builder().restClientBuilder(rest)
                 .baseUrl("https://mock.example.test").apiKey("mock-key").build()).build();
         var requests = new ChatRequestSupport(audit, rateLimiter, new PromptGuardrailService(), "mock-key");
-        var customerTools = new CustomerServiceTools(orders, tickets, new AfterSalesTicketService(orders, tickets, knowledge));
+        var ticketService = new AfterSalesTicketService(orders, tickets, knowledge, mock(JdbcTemplate.class));
+        var customerTools = new CustomerServiceTools(orders, tickets, ticketService);
         var orchestrator = new MultiAgentOrchestratorService(new PlannerAgent(model),
                 new ExecutorAgent(model, customerTools, json), new CriticAgent(model), chat, knowledge, memory, requests);
         mvc = MockMvcBuilders.standaloneSetup(new ChatController(chat, memory, orchestrator,

@@ -156,6 +156,23 @@ Invoke-RestMethod "$base/api/tickets/$ticketNo/review" -Method Post -WebSession 
 
 工单状态、审核记录和 Outbox 写入同一 MySQL 事务。发布暂时失败时，Outbox 保留事件并退避重试。消费者以事件 ID 为唯一键写入站内通知，收到重复消息时只保留一条。消费失败最多处理 3 次，耗尽后进入 `copilot.ticket.notifications.dlq`。
 
+### 内部建单请求重试
+
+`POST /api/internal/tickets` 需要服务间 Bearer 凭据，并支持可选的 `Idempotency-Key`。键按 `userId` 隔离，长度为 1 至 128 字符，允许 ASCII 字母、数字和 `.`、`_`、`:`、`-`。格式无效时返回 HTTP 400。创建工单或复用待审核工单成功时，服务在同一 MySQL 事务内保存原回执。业务拒绝时释放该键。同一用户使用相同键重试同一订单、类型和原因时，即使工单已经审核，仍返回原回执。原因的首尾空白会被去除，使用已绑定的键提交不同参数时返回 HTTP 409。省略请求头时沿用待审核工单防重。
+
+沿用 API 示例中的 `$base`，并在终端设置与 Java 服务相同的 `COPILOT_LANGGRAPH_TOKEN`。首次调用前生成键，响应超时后复用同一个 `$ticketRequest` 执行最后一行。
+
+```powershell
+$ticketRequest = @{
+    Uri = "$base/api/internal/tickets"
+    Method = 'Post'
+    Headers = @{ Authorization = "Bearer $env:COPILOT_LANGGRAPH_TOKEN"; 'Idempotency-Key' = [guid]::NewGuid().ToString() }
+    ContentType = 'application/json; charset=utf-8'
+    Body = @{ userId = 'U1001'; orderNo = 'ORD-2026001'; ticketType = 'REFUND'; reason = '项目取消' } | ConvertTo-Json -Compress
+}
+Invoke-RestMethod @ticketRequest
+```
+
 ## Java 与 Python 工作流联调
 
 `POST /api/chat/langgraph` 接收和普通聊天相同的请求体。Java 将售后政策转发给 Python，Python 的 LangGraph 执行 `fetch_orders → analyze_policy`，再沿条件边进入事务建单、人工核对或咨询答复，返回 `route_taken`、`node_trace`、`final_reply` 和可选的 `human_review`。审计记录包含 `LangGraph:AUTO_TICKET`、`LangGraph:HUMAN_ESCALATION` 或 `LangGraph:INFO_ONLY`。

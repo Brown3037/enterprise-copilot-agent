@@ -51,13 +51,17 @@ public class InternalBizController {
     @PostMapping("/tickets")
     public Result<TicketResult> createTicket(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Valid @RequestBody InternalTicketRequest request) {
         var sample = Timer.start(meters);
         String outcome = "error";
         try {
             auth.validate(authorization);
-            var result = tickets.createWorkflowTicket(
-                    request.userId(), request.orderNo(), request.ticketType(), request.reason().strip());
+            String reason = request.reason().strip();
+            var result = idempotencyKey == null
+                    ? tickets.createWorkflowTicket(request.userId(), request.orderNo(), request.ticketType(), reason)
+                    : tickets.createWorkflowTicket(request.userId(), request.orderNo(), request.ticketType(), reason,
+                            idempotencyKey);
             outcome = result.status().name().toLowerCase(Locale.ROOT);
             return Result.success(result);
         } finally {
