@@ -4,6 +4,7 @@ import com.enterprise.copilot.agent.MultiAgentOrchestratorService;
 import com.enterprise.copilot.agent.dto.MultiAgentResponse;
 import com.enterprise.copilot.common.GlobalExceptionHandler;
 import com.enterprise.copilot.controller.AuthController;
+import com.enterprise.copilot.controller.ChatFeedbackController;
 import com.enterprise.copilot.controller.ChatController;
 import com.enterprise.copilot.controller.HealthController;
 import com.enterprise.copilot.controller.InternalBizController;
@@ -16,6 +17,7 @@ import com.enterprise.copilot.mapper.ChatAuditLogMapper;
 import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.notification.TicketNotificationService;
 import com.enterprise.copilot.service.AfterSalesTicketService;
+import com.enterprise.copilot.service.ChatFeedbackService;
 import com.enterprise.copilot.service.CopilotChatService;
 import com.enterprise.copilot.service.KnowledgeBaseService;
 import com.enterprise.copilot.service.LangGraphBridgeService;
@@ -44,6 +46,7 @@ import reactor.core.publisher.Flux;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -72,7 +75,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 @ContextConfiguration(classes = {SpringSecurityConfig.class, AuthController.class, ChatController.class,
         HealthController.class, KnowledgeController.class, MetricsController.class, InternalBizController.class,
-        NotificationController.class, TicketReviewController.class,
+        NotificationController.class, TicketReviewController.class, ChatFeedbackController.class,
         LangGraphInternalAuth.class, GlobalExceptionHandler.class, SimpleMeterRegistry.class})
 class RbacSecurityTest {
 
@@ -114,9 +117,48 @@ class RbacSecurityTest {
     @MockitoBean
     private TicketNotificationService notifications;
     @MockitoBean
+    private ChatFeedbackService feedback;
+    @MockitoBean
     private JdbcTemplate jdbc;
     @MockitoBean
     private StringRedisTemplate redis;
+
+    @Test
+    void customersCanVoteWithCsrfAndOnlySupportCanAccessBadcases() throws Exception {
+        var customer = login("U1001", "customer-one-test", "CUSTOMER");
+        var support = login("S1001", "support-test", "SUPPORT");
+        UUID turn = UUID.randomUUID();
+        String vote = "/api/feedback/" + turn;
+        String cases = "/api/feedback/badcases";
+        String body = """
+                {"helpful":false}
+                """;
+        mvc.perform(post(vote).session(customer.session()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(vote).session(support.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(vote).session(customer.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNoContent());
+        verify(feedback).vote(turn, "U1001", false);
+        mvc.perform(get(cases).session(customer.session())).andExpect(status().isForbidden());
+        mvc.perform(get(cases + "/" + turn).session(customer.session())).andExpect(status().isForbidden());
+        mvc.perform(get(cases + "/" + turn + "/regression").session(customer.session()))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(cases + "/" + turn + "/triage").session(customer.session()).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(get(cases).session(support.session())).andExpect(status().isOk());
+        mvc.perform(post(cases + "/" + turn + "/triage").session(support.session()).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"category":"POLICY_EVIDENCE","question":"退款期间公网出流量怎么统计？",
+                                 "expectedClauseIds":[],"rationale":"条款只写了流量门槛"}
+                                """))
+                .andExpect(status().isNoContent());
+        verify(feedback).triage(turn, "S1001", ChatFeedbackService.Category.POLICY_EVIDENCE,
+                "退款期间公网出流量怎么统计？", List.of(), "条款只写了流量门槛");
+    }
 
     @Test
     void anonymousBrowserMustSignInAndAnonymousApiRequestsAreRejected() throws Exception {

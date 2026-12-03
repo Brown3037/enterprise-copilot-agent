@@ -39,3 +39,10 @@ jobs:
           cache: maven
       - name: Run unit and integration tests
         run: mvn -B -Dcopilot.integration.python=python verify
+      - name: Publish business policy evaluation summary
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          if [[ -f target/business-policy-eval.md ]]; then
+            cat target/business-policy-eval.md >> "$GITHUB_STEP_SUMMARY"
+          fi

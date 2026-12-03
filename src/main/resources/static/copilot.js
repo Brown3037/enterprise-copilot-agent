@@ -20,6 +20,7 @@ const stepNames = {
     analyze_policy: ["核对政策", "根据订单与售后规则分流"],
     auto_ticket_via_java: ["登记工单", "交由 Java 事务接口执行"],
     human_escalation: ["人工核对", "生成交接草稿"],
+    customer_continuity: ["售后跟进", "读取本人最近工单或答复偏好"],
     compose_reply: ["汇总答复", "整理工作流结果"],
     listUserOrders: ["列出本人订单", ""],
     queryOrderByNo: ["查询订单详情", ""],
@@ -29,6 +30,14 @@ const stepNames = {
     composeReply: ["整理回复", ""]
 };
 const routeNames = { INFO_ONLY: "只读咨询", AUTO_TICKET: "自动建单", HUMAN_ESCALATION: "人工核对" };
+const feedbackCategories = {
+    POLICY_RETRIEVAL: "政策检索",
+    POLICY_EVIDENCE: "证据判断",
+    MODEL_RESPONSE: "模型回复",
+    WORKFLOW: "业务流程",
+    OTHER: "其他"
+};
+const feedbackModes = { sync: "普通对话", stream: modes.stream.name, "multi-agent": modes.agents.name, langgraph: modes.graph.name };
 const orderStatuses = { PENDING_SHIP: "待发货", SHIPPED: "已发货", COMPLETED: "已完成", REFUNDED: "已退款" };
 const storageKey = "enterprise-copilot.workspace.v2";
 const sampleOrders = { U1001: "ORD-2026001", U1002: "ORD-2026003" };
@@ -38,7 +47,8 @@ const ui = Object.fromEntries([
     "sidebar", "details", "main-panel", "new-chat", "session-list", "profile-avatar", "profile-role", "profile-user",
     "open-sessions", "open-details", "welcome", "starters", "thread", "messages", "conversation-scroll",
     "composer", "prompt", "send", "stop", "mode-hint", "trace-title", "trace-status", "trace-caption", "steps",
-    "trace-result", "refresh", "services", "backdrop", "announcement"
+    "trace-result", "refresh", "services", "backdrop", "announcement",
+    "badcase-panel", "badcase-refresh", "badcase-status", "badcase-list", "badcase-detail"
 ].map(id => [id, $(id)]));
 
 function element(tag, className, text) {
@@ -79,6 +89,9 @@ let pending = null;
 let selectedTrace = null;
 let drawer = null;
 let drawerTrigger = null;
+const pendingVotes = new WeakSet();
+const voteErrors = new WeakMap();
+let badcaseSelection = null;
 
 function createSession(mode = "stream") {
     const chat = { id: crypto.randomUUID(), title: "新会话", mode, draft: "", messages: [] };
@@ -332,6 +345,9 @@ function messageView(message) {
             if (matchMedia("(max-width: 970px)").matches) openDrawer("details", button);
             else ui["trace-title"].focus();
         });
+        if (message.status === "complete" && message.turnId && account.role === "CUSTOMER") {
+            actions.append(voteActions(message));
+        }
         if (message.note && message.query) action("恢复问题到输入框", "refresh", () => {
             active.draft = message.query;
             active.retryOf = message.mode === "graph" && message.idempotencyKey ? message.id : undefined;
@@ -343,6 +359,51 @@ function messageView(message) {
     }
     item.append(mark, body);
     return item;
+}
+
+function voteActions(message) {
+    const group = element("div", "feedback-actions");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "这条回复有帮助吗？");
+    for (const [helpful, label] of [[true, "有帮助"], [false, "没有帮助"]]) {
+        const button = element("button", "text-button", label);
+        button.type = "button";
+        button.setAttribute("aria-pressed", String(message.helpful === helpful));
+        button.disabled = pendingVotes.has(message);
+        button.addEventListener("click", () => submitVote(message, helpful));
+        group.append(button);
+    }
+    const status = element("span", "feedback-error", voteErrors.get(message) || "");
+    status.setAttribute("role", "status");
+    group.append(status);
+    return group;
+}
+
+async function submitVote(message, helpful) {
+    if (pendingVotes.has(message) || message.helpful === helpful) return;
+    const group = () => $("message-" + message.id)?.querySelector(".feedback-actions");
+    const buttons = () => group()?.querySelectorAll("button") || [];
+    pendingVotes.add(message);
+    voteErrors.delete(message);
+    const status = group()?.querySelector(".feedback-error");
+    if (status) status.textContent = "";
+    for (const button of buttons()) button.disabled = true;
+    try {
+        await feedbackRequest("/api/feedback/" + encodeURIComponent(message.turnId), { helpful });
+        message.helpful = helpful;
+        persist();
+        announce(helpful ? "已记录有帮助。" : "已记录没有帮助，反馈将由客服核对。");
+    } catch (error) {
+        voteErrors.set(message, error.message || "无法提交反馈，请重试。");
+    } finally {
+        pendingVotes.delete(message);
+        const currentStatus = group()?.querySelector(".feedback-error");
+        if (currentStatus) currentStatus.textContent = voteErrors.get(message) || "";
+        Array.from(buttons()).forEach((button, index) => {
+            button.disabled = false;
+            button.setAttribute("aria-pressed", String(message.helpful === (index === 0)));
+        });
+    }
 }
 
 function renderTrace() {
@@ -434,6 +495,180 @@ async function responseData(response) {
         throw new Error(value?.message || "请求失败（HTTP " + response.status + "）");
     }
     return value.data;
+}
+
+async function feedbackRequest(path, body) {
+    const options = { signal: AbortSignal.timeout(8000), cache: "no-store" };
+    if (body !== undefined) {
+        options.method = "POST";
+        options.headers = { "Content-Type": "application/json", [account.csrfHeader]: account.csrfToken };
+        options.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, options);
+    if (response.status === 401) {
+        leaveWorkspace("/login");
+        throw new Error("登录已过期，请重新登录。");
+    }
+    if (response.status === 403) await refreshAccount();
+    if (!response.ok) await responseData(response);
+    return response;
+}
+
+async function refreshBadcases() {
+    const refresh = ui["badcase-refresh"];
+    const status = ui["badcase-status"];
+    const list = ui["badcase-list"];
+    if (account?.role !== "SUPPORT" || refresh.disabled) return;
+    refresh.disabled = true;
+    status.textContent = "正在读取对话反馈…";
+    try {
+        const cases = await responseData(await feedbackRequest("/api/feedback/badcases?limit=30"));
+        list.replaceChildren(...cases.map(row => {
+            const button = element("button", "badcase-item");
+            button.type = "button";
+            button.append(
+                element("strong", "", feedbackModes[row.mode] || row.mode),
+                element("span", "", row.status === "TRIAGED" ? feedbackCategories[row.category] : "待归因"),
+                element("small", "", row.reportedAt?.replace("T", " ").slice(0, 19))
+            );
+            button.addEventListener("click", () => openBadcase(row.turnId));
+            return button;
+        }));
+        status.textContent = cases.length ? "" : "暂无需要核对的对话反馈。";
+    } catch (error) {
+        status.textContent = error.message || "无法读取反馈，请刷新重试。";
+    } finally {
+        refresh.disabled = false;
+    }
+}
+
+async function openBadcase(turnId) {
+    const panel = ui["badcase-detail"];
+    const path = "/api/feedback/badcases/" + encodeURIComponent(turnId);
+    const selection = {};
+    badcaseSelection = selection;
+    panel.replaceChildren(element("p", "badcase-status", "正在读取反馈详情…"));
+    try {
+        const detail = await responseData(await feedbackRequest(path));
+        if (badcaseSelection !== selection || !account) return;
+        const title = element("h4", "", "本轮对话");
+        title.tabIndex = -1;
+        const hide = element("button", "text-button", "收起");
+        hide.type = "button";
+        hide.addEventListener("click", () => {
+            badcaseSelection = null;
+            panel.replaceChildren();
+            ui["badcase-refresh"].focus();
+        });
+        const heading = element("div", "section-heading");
+        heading.append(title, hide);
+        const context = element("dl", "badcase-context");
+        const fields = [["问题", detail.question], ["回复", detail.reply], ["调用工具", detail.toolsInvoked]];
+        for (const [label, value] of fields) {
+            if (value) context.append(element("dt", "", label), element("dd", "", value));
+        }
+        const caseCard = element("div", "badcase-card");
+        caseCard.append(heading, context, triageForm(detail, path));
+        panel.replaceChildren(caseCard);
+        title.focus();
+    } catch (error) {
+        if (badcaseSelection === selection) {
+            panel.replaceChildren(element("p", "badcase-status", error.message || "无法读取反馈详情。"));
+        }
+    }
+}
+
+function triageField(label, input) {
+    const field = element("label", "triage-field");
+    field.append(element("span", "", label), input);
+    return field;
+}
+
+function triageForm(detail, path) {
+    const form = element("form", "triage-form");
+    const category = element("select");
+    category.required = true;
+    const placeholder = element("option", "", "选择原因");
+    placeholder.value = "";
+    placeholder.disabled = true;
+    category.append(placeholder);
+    for (const [id, title] of Object.entries(feedbackCategories)) {
+        const option = element("option", "", title);
+        option.value = id;
+        category.append(option);
+    }
+    category.value = detail.category || "";
+    const rationale = element("textarea");
+    rationale.required = true;
+    rationale.maxLength = 500;
+    rationale.rows = 2;
+    rationale.value = detail.rationale || "";
+    const question = element("textarea");
+    question.maxLength = 500;
+    question.rows = 3;
+    question.value = detail.regressionQuestion || "";
+    const clauseIds = element("input");
+    clauseIds.value = (detail.expectedClauseIds || []).join(", ");
+    const policyFields = element("div", "triage-policy-fields");
+    policyFields.append(triageField("脱敏回归问题", question),
+        triageField("预期条款 ID（用逗号分隔，预期拒答时留空）", clauseIds));
+    const actions = element("div", "message-tools");
+    const save = element("button", "text-button", "保存归因");
+    save.type = "submit";
+    const download = element("button", "text-button", "下载已保存回归题");
+    download.type = "button";
+    const status = element("p", "badcase-status");
+    status.setAttribute("role", "status");
+    let exportable = Boolean(detail.regressionQuestion);
+    const syncPolicyFields = () => {
+        const policy = category.value === "POLICY_RETRIEVAL" || category.value === "POLICY_EVIDENCE";
+        policyFields.hidden = !policy;
+        question.required = policy;
+        download.hidden = !policy || !exportable;
+    };
+    category.addEventListener("change", syncPolicyFields);
+    syncPolicyFields();
+
+    form.addEventListener("submit", async event => {
+        event.preventDefault();
+        const policy = !policyFields.hidden;
+        const labels = policy ? clauseIds.value.split(/[,，\s]+/).filter(Boolean) : [];
+        save.disabled = download.disabled = true;
+        status.textContent = "正在保存…";
+        try {
+            await feedbackRequest(path + "/triage", {
+                category: category.value, rationale: rationale.value.trim(),
+                question: policy ? question.value.trim() : null, expectedClauseIds: labels
+            });
+            exportable = policy;
+            syncPolicyFields();
+            status.textContent = "归因已保存。";
+            refreshBadcases();
+        } catch (error) {
+            status.textContent = error.message || "归因保存失败，请重试。";
+        } finally {
+            save.disabled = download.disabled = false;
+        }
+    });
+    download.addEventListener("click", async () => {
+        download.disabled = true;
+        try {
+            const response = await feedbackRequest(path + "/regression");
+            const url = URL.createObjectURL(await response.blob());
+            const link = element("a");
+            link.href = url;
+            link.download = "feedback-regression.json";
+            link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (error) {
+            status.textContent = error.message || "回归题下载失败，请重试。";
+        } finally {
+            download.disabled = false;
+        }
+    });
+    actions.append(save, download);
+    form.append(triageField("归因类型", category), triageField("脱敏归因说明", rationale), policyFields, actions, status);
+    return form;
 }
 
 async function loadAccount() {
@@ -540,6 +775,8 @@ async function initializeWorkspace() {
         ui["auth-status"].hidden = true;
         ui.workspace.hidden = document.hidden;
         checkServices();
+        ui["badcase-panel"].hidden = account.role !== "SUPPORT";
+        if (account.role === "SUPPORT") refreshBadcases();
     } catch {
         showAuthStatus("无法确认登录状态。", true);
     }
@@ -646,6 +883,7 @@ async function send(event) {
             answer.content = data?.finalReply || data?.final_reply || "";
         }
         if (!answer.content.trim()) throw new Error("服务未返回可显示的回复。");
+        answer.turnId = response.headers.get("X-Copilot-Turn-Id");
         answer.status = "complete";
         announce("本轮回复已完成。");
     } catch (error) {
@@ -724,6 +962,7 @@ for (const [cutoff, panel] of [[650, "sessions"], [970, "details"]]) {
     });
 }
 ui.refresh.addEventListener("click", checkServices);
+ui["badcase-refresh"].addEventListener("click", refreshBadcases);
 window.addEventListener("focus", restoreVisibleWorkspace);
 document.addEventListener("visibilitychange", () => {
     if (document.hidden) ui.workspace.hidden = true;

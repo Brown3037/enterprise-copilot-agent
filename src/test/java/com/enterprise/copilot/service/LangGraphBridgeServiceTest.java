@@ -6,6 +6,7 @@ import com.enterprise.copilot.controller.ChatController;
 import com.enterprise.copilot.controller.InternalBizController;
 import com.enterprise.copilot.entity.ChatAuditLog;
 import com.enterprise.copilot.mapper.ChatAuditLogMapper;
+import com.enterprise.copilot.memory.CustomerContinuityService;
 import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.security.LangGraphInternalAuth;
 import com.enterprise.copilot.security.PromptGuardrailService;
@@ -23,6 +24,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -71,7 +73,8 @@ class LangGraphBridgeServiceTest {
         python = MockRestServiceServer.bindTo(client).build();
         var requests = new ChatRequestSupport(logs, limiter, new PromptGuardrailService(), "sk-placeholder");
         var auth = new LangGraphInternalAuth("workflow-test-token");
-        var bridge = new LangGraphBridgeService(requests, knowledge, auth, client.build());
+        var bridge = new LangGraphBridgeService(requests, knowledge, auth,
+                new CustomerContinuityService(mock(JdbcTemplate.class)), client.build());
         var meters = new SimpleMeterRegistry();
         mvc = MockMvcBuilders.standaloneSetup(
                         new ChatController(mock(CopilotChatService.class), mock(RedisChatMemory.class), null, bridge, meters),
@@ -98,6 +101,17 @@ class LangGraphBridgeServiceTest {
         verify(logs).insert(audit.capture());
         assertThat(audit.getValue().getToolsInvoked()).isEqualTo("LangGraph:AUTO_TICKET");
         assertThat(audit.getValue().getUserMessage()).isEqualTo("[LangGraph] " + REQUEST);
+        python.verify();
+    }
+
+    @Test
+    void resolvesPriorCaseStatusWithoutCallingPython() throws Exception {
+        chat("上次工单进展").andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.route_taken").value("INFO_ONLY"))
+                .andExpect(jsonPath("$.data.node_trace[0]").value("customer_continuity"))
+                .andExpect(jsonPath("$.data.final_reply").value("最近 90 天没有查到你名下的售后工单。"));
+        verify(limiter).acquire("U1001");
+        verifyNoInteractions(knowledge);
         python.verify();
     }
 

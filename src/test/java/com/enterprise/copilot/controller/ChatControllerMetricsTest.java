@@ -6,6 +6,7 @@ import io.micrometer.core.instrument.MockClock;
 import io.micrometer.core.instrument.simple.SimpleConfig;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 import reactor.core.publisher.Flux;
 
 import java.time.Duration;
@@ -28,8 +29,10 @@ class ChatControllerMetricsTest {
         when(chat.chatStream(any())).thenReturn(Flux.just(" \n", "First", "Second")
                 .doOnNext(chunk -> clock.add(Duration.ofMillis(10))));
 
-        assertThat(controller.streamChat(new ChatRequest(), () -> "U1001").collectList().block())
+        var response = new MockHttpServletResponse();
+        assertThat(controller.streamChat(new ChatRequest(), () -> "U1001", response).collectList().block())
                 .containsExactly("  \n ", " First", " Second");
+        assertThat(response.getHeader(ChatController.TURN_HEADER)).matches("[0-9a-f-]{36}");
 
         var firstPayload = meters.get(ChatController.SSE_FIRST_PAYLOAD).timer();
         assertThat(firstPayload.count()).isEqualTo(1);
@@ -40,7 +43,7 @@ class ChatControllerMetricsTest {
     void omitsFirstPayloadTimingWhenTheStreamHasOnlyWhitespace() {
         when(chat.chatStream(any())).thenReturn(Flux.just(" ", "\n"));
 
-        controller.streamChat(new ChatRequest(), () -> "U1001").blockLast();
+        controller.streamChat(new ChatRequest(), () -> "U1001", new MockHttpServletResponse()).blockLast();
 
         assertThat(meters.find(ChatController.SSE_FIRST_PAYLOAD).timer()).isNull();
     }

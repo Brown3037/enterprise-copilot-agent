@@ -1,0 +1,92 @@
+{
+  "holdoutSlices": {
+    "threshold_or_precondition": ["F01", "F02", "F04", "F09"],
+    "adjacent_policy": ["F05", "F06", "F07", "F08", "F10", "F11"],
+    "multi_clause": ["F03", "F12"],
+    "missing_condition": ["F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22"],
+    "out_of_scope": ["F23", "F24"]
+  },
+  "knownHoldoutMisses": ["F14", "F16", "F18", "F19", "F20", "F21"],
+  "workflowBoundaries": [
+    {
+      "id": "B01",
+      "slice": "order_state",
+      "product": "企业级云服务器 4核8G 年付套餐",
+      "status": "PENDING_SHIP",
+      "amount": 4999.99,
+      "ticketType": "REFUND",
+      "ticketDecision": "ALLOW",
+      "workflowReview": "NONE",
+      "rationale": "云服务器尚未开通，实付低于人工金额阈值，可登记待审核退款工单。"
+    },
+    {
+      "id": "B02",
+      "slice": "order_state",
+      "product": "企业级云服务器 4核8G 年付套餐",
+      "status": "SHIPPED",
+      "amount": 4999.99,
+      "ticketType": "REFUND",
+      "ticketDecision": "REVIEW",
+      "clauseId": "CLOUD-ACTIVE-REFUND",
+      "workflowReview": "NONE",
+      "rationale": "只有订单状态改变。已开通云服务器的开通时间和流量必须先人工核验。"
+    },
+    {
+      "id": "B03",
+      "slice": "amount_threshold",
+      "product": "企业级云服务器 4核8G 年付套餐",
+      "status": "PENDING_SHIP",
+      "amount": 5000.00,
+      "ticketType": "REFUND",
+      "ticketDecision": "ALLOW",
+      "workflowReview": "AMOUNT",
+      "rationale": "退款条款本身允许登记，编排的风控条件命中精确金额边界并要求人工。"
+    },
+    {
+      "id": "B04",
+      "slice": "action_permission",
+      "product": "高速企业专线宽带月付包",
+      "status": "COMPLETED",
+      "amount": 2999.00,
+      "ticketType": "REFUND",
+      "ticketDecision": "DENY",
+      "clauseId": "DEDICATED-COMPLETED",
+      "workflowReview": "PRODUCT",
+      "rationale": "专线完工后拒绝自助退款，编排仍要求人工核对。"
+    },
+    {
+      "id": "B05",
+      "slice": "action_permission",
+      "product": "高速企业专线宽带月付包",
+      "status": "COMPLETED",
+      "amount": 2999.00,
+      "ticketType": "COMPLAINT",
+      "ticketDecision": "ALLOW",
+      "workflowReview": "PRODUCT",
+      "rationale": "只改变申请类型。允许登记投诉，但编排仍要求人工核对专线。"
+    },
+    {
+      "id": "B06",
+      "slice": "no_applicable_rule",
+      "product": "高速企业专线宽带月付包",
+      "status": "PENDING_SHIP",
+      "amount": 2999.00,
+      "ticketType": "REFUND",
+      "ticketDecision": "NO_RULE",
+      "workflowReview": "PRODUCT",
+      "rationale": "专线完工规则不能套在待施工订单上。"
+    },
+    {
+      "id": "B07",
+      "slice": "product_requirement",
+      "product": "智能硬件开发套件 Pro 版",
+      "status": "COMPLETED",
+      "amount": 1299.00,
+      "ticketType": "REFUND",
+      "ticketDecision": "REVIEW",
+      "clauseId": "HARDWARE-RETURN",
+      "workflowReview": "NONE",
+      "rationale": "签收日、包装和激活状态不在订单事实中，需人工核验。"
+    }
+  ]
+}

@@ -73,6 +73,10 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/tickets/pending").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.POST, "/api/tickets/{ticketNo}/review").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.GET, "/api/notifications").hasRole(CUSTOMER)
+                        .requestMatchers(HttpMethod.GET, "/api/feedback/badcases", "/api/feedback/badcases/**")
+                        .hasRole(SUPPORT)
+                        .requestMatchers(HttpMethod.POST, "/api/feedback/badcases/{turnId}/triage").hasRole(SUPPORT)
+                        .requestMatchers(HttpMethod.POST, "/api/feedback/{turnId}").hasRole(CUSTOMER)
                         .requestMatchers(HttpMethod.GET, "/api/auth/session", "/api/knowledge/search")
                         .hasAnyRole(CUSTOMER, SUPPORT)
                         .requestMatchers(HttpMethod.POST, "/api/chat", "/api/chat/stream",

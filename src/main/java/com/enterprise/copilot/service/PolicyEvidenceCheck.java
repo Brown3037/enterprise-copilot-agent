@@ -22,6 +22,10 @@ final class PolicyEvidenceCheck {
             + "怎么算|如何计算|按.{0,14}(?:来?算|计算|折算|收费|计费)";
     private static final String DETAIL_QUESTION = "是否|能否|能不能|可不可以|可以|有无|有没有|会不会|要不要|"
             + "什么|哪些|多少|还是|怎么|如何|哪(?:个|种)|几个|支持|谁负责|谁承担|由谁";
+    private static final String TRAFFIC_ACCOUNTING_QUESTION = "计入|算入|纳入|算不算|只算|也算|都算|"
+            + "(?:统计|计量|计算)口径|(?:怎么|如何)(?:计|算|统计)";
+    private static final String TRAFFIC_ACCOUNTING_EVIDENCE = "计入|算入|纳入|计作|(?:只|仅)(?:统计|计|算)|"
+            + "不(?:统计|算)";
     private static final List<Condition> CONDITIONS = List.of(
             fact("税率|税点|税额", "(?:税率|税点|税额)[^。;]{0,16}" + AMOUNT + "|免税|零税率"),
             fact("(?:发票|开票).{0,14}(?:金额|实付|实收)|(?:金额|实付).{0,12}(?:发票|开票)",
@@ -52,6 +56,8 @@ final class PolicyEvidenceCheck {
                     near("折算|计费|收费|价格|赔偿|赔付|折扣|折旧", AMOUNT + "|按日|按天|按月|按实际支付|按原价|免收")),
             fact(near("恢复流量费|恢复费用|费率|每\\s*GB", AMOUNT_QUESTION + "|收费|每\\s*GB"),
                     near("恢复流量|恢复费用|费率|GB", AMOUNT + "|免收|免费")),
+            trafficAccounting("内网(?:传输|流量)?"),
+            trafficAccounting("公网(?:出流量|入流量|流量|传输)?"),
             fact(near("重复(?:扣款|入账)|退款|退费|款项", "原路退回.{0,16}(?:还是|或者)|转为(?:服务|账户)余额|"
                             + "退还渠道|(?:退到|退回到)(?:哪|什么)"),
                     "原路退回|折算[^。;]{0,16}账户余额|退回至原(?:付款|支付)账户"),
@@ -110,6 +116,11 @@ final class PolicyEvidenceCheck {
 
     private static Condition timing(String requestedEvent, String statedEvent) {
         return fact(near(requestedEvent, TIME_QUESTION), near(statedEvent, DURATION));
+    }
+
+    private static Condition trafficAccounting(String scope) {
+        // A numeric data allowance by itself says nothing about the traffic included in it.
+        return fact(near(scope, TRAFFIC_ACCOUNTING_QUESTION), near(scope, TRAFFIC_ACCOUNTING_EVIDENCE));
     }
 
     private static Condition namedDetail(String terms) {

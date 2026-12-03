@@ -2,11 +2,16 @@ package com.enterprise.copilot.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.enterprise.copilot.entity.ChatAuditLog;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
 public interface ChatAuditLogMapper extends BaseMapper<ChatAuditLog> {
+
+    @Insert("INSERT INTO chat_feedback_turn (turn_id, audit_id, mode) VALUES (#{turnId}, #{auditId}, #{mode})")
+    void linkFeedbackTurn(@Param("turnId") String turnId, @Param("auditId") long auditId, @Param("mode") String mode);
 
     @Select("""
             SELECT COUNT(*) AS total_requests,

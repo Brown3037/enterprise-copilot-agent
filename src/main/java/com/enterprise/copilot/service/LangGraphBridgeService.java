@@ -2,6 +2,7 @@ package com.enterprise.copilot.service;
 
 import com.enterprise.copilot.common.IdempotencyKeys;
 import com.enterprise.copilot.dto.ChatRequest;
+import com.enterprise.copilot.memory.CustomerContinuityService;
 import com.enterprise.copilot.security.LangGraphInternalAuth;
 import com.enterprise.copilot.service.KnowledgeBaseService.PolicyContext;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -31,20 +32,23 @@ public class LangGraphBridgeService {
     private final ChatRequestSupport requests;
     private final KnowledgeBaseService knowledge;
     private final LangGraphInternalAuth auth;
+    private final CustomerContinuityService continuity;
     private final RestClient client;
 
     @Autowired
     public LangGraphBridgeService(ChatRequestSupport requests, KnowledgeBaseService knowledge, LangGraphInternalAuth auth,
+                                  CustomerContinuityService continuity,
                                   @Value("${copilot.langgraph.base-url}") String baseUrl,
                                   @Value("${copilot.langgraph.read-timeout}") Duration readTimeout) {
-        this(requests, knowledge, auth, workflowClient(baseUrl, readTimeout));
+        this(requests, knowledge, auth, continuity, workflowClient(baseUrl, readTimeout));
     }
 
     LangGraphBridgeService(ChatRequestSupport requests, KnowledgeBaseService knowledge,
-                           LangGraphInternalAuth auth, RestClient client) {
+                           LangGraphInternalAuth auth, CustomerContinuityService continuity, RestClient client) {
         this.requests = requests;
         this.knowledge = knowledge;
         this.auth = auth;
+        this.continuity = continuity;
         this.client = client;
     }
 
@@ -62,6 +66,12 @@ public class LangGraphBridgeService {
         boolean delegated = false;
         try {
             requests.checkInput(request);
+            var customerReply = continuity.resolve(request.getUserId(), request.getMessage());
+            if (customerReply.isPresent()) {
+                response = new WorkflowResponse(Route.INFO_ONLY, List.of("customer_continuity"),
+                        customerReply.get(), null);
+                return response;
+            }
             String authorization = auth.authorization();
             var specific = knowledge.buildSpecificPolicyContext(request.getMessage(), request.getUserId());
             if (specific.filter(PolicyContext::insufficient).isPresent()) {

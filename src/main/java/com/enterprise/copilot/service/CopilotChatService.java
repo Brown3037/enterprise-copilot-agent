@@ -3,6 +3,7 @@ package com.enterprise.copilot.service;
 import com.enterprise.copilot.config.ChatClientConfig;
 import com.enterprise.copilot.context.ToolTraceContext;
 import com.enterprise.copilot.dto.ChatRequest;
+import com.enterprise.copilot.memory.CustomerContinuityService;
 import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.security.RateLimitExceededException;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class CopilotChatService {
     private final ChatClient chatClient;
     private final KnowledgeBaseService knowledgeBaseService;
     private final ChatRequestSupport requests;
+    private final CustomerContinuityService continuity;
 
     public String chatSync(ChatRequest request) {
         long startedAt = System.nanoTime();
@@ -40,7 +42,8 @@ public class CopilotChatService {
             if (trace.isHumanHandoffRequested()) {
                 reply = HANDOFF_GUIDANCE;
             } else {
-                reply = generateReply(request, trace);
+                reply = continuity.resolve(request.getUserId(), request.getMessage())
+                        .orElseGet(() -> generateReply(request, trace));
             }
             return reply;
         } catch (RuntimeException error) {
@@ -68,6 +71,10 @@ public class CopilotChatService {
                             if (audit.trace.isHumanHandoffRequested()) {
                                 return Flux.just(HANDOFF_GUIDANCE);
                             }
+                            var customerReply = continuity.resolve(request.getUserId(), request.getMessage());
+                            if (customerReply.isPresent()) {
+                                return Flux.just(customerReply.get());
+                            }
                             var prompt = preparePrompt(request, audit.trace);
                             return prompt.isPresent() ? prompt.get().stream().content()
                                     : Flux.just(KnowledgeBaseService.NO_POLICY_EVIDENCE);
@@ -93,8 +100,9 @@ public class CopilotChatService {
                 .user(request.getMessage())
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, conversationId))
                 .toolContext(Map.of(ToolTraceContext.CONTEXT_KEY, trace));
-        if (!policy.evidence().isBlank()) {
-            prompt.system(ChatClientConfig.systemPromptWithPolicy(policy.evidence()));
+        String replyFormat = continuity.replyFormatInstruction(request.getUserId());
+        if (!policy.evidence().isBlank() || !replyFormat.isBlank()) {
+            prompt.system(ChatClientConfig.systemPromptWithContext(policy.evidence(), replyFormat));
         }
         return Optional.of(prompt);
     }

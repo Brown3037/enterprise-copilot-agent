@@ -7,6 +7,7 @@ import com.enterprise.copilot.agent.dto.ExecutionPlan;
 import com.enterprise.copilot.agent.dto.MultiAgentResponse;
 import com.enterprise.copilot.context.ToolTraceContext;
 import com.enterprise.copilot.dto.ChatRequest;
+import com.enterprise.copilot.memory.CustomerContinuityService;
 import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.service.ChatRequestSupport;
 import com.enterprise.copilot.service.CopilotChatService;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -37,6 +39,7 @@ public class MultiAgentOrchestratorService {
     private final KnowledgeBaseService knowledge;
     private final RedisChatMemory memory;
     private final ChatRequestSupport requests;
+    private final CustomerContinuityService continuity;
 
     public MultiAgentResponse processWithMultiAgent(ChatRequest request) {
         long startedAt = System.nanoTime();
@@ -44,7 +47,15 @@ public class MultiAgentOrchestratorService {
         String reply = null;
         RuntimeException failure = null;
         try {
-            requests.check(request);
+            requests.checkInput(request);
+            var customerReply = continuity.resolve(request.getUserId(), request.getMessage());
+            if (customerReply.isPresent()) {
+                reply = customerReply.get();
+                var plan = new ExecutionPlan(ExecutionPlan.IntentType.SIMPLE_QUERY, "读取售后进展或管理答复偏好",
+                        false, List.of("composeReply"));
+                return new MultiAgentResponse(plan, null, false, trace.peekTools(), elapsedMillis(startedAt), reply);
+            }
+            requests.requireModel();
             ExecutionPlan plan = planner.createPlan(request.getMessage());
             if (plan.intentType() == ExecutionPlan.IntentType.SIMPLE_QUERY) {
                 reply = chat.generateReply(request, trace);
@@ -84,12 +95,13 @@ public class MultiAgentOrchestratorService {
 
     private ReviewedExecution runWorkflow(ChatRequest request, ExecutionPlan plan, ToolTraceContext trace, String policy) {
         String userMessage = request.getMessage();
+        String replyFormat = continuity.replyFormatInstruction(request.getUserId());
         var turn = memory.openTurn(RedisChatMemory.conversationId(request.getUserId(), request.getSessionId()));
-        Execution execution = executor.executePlan(userMessage, plan, policy, turn.history(), trace);
+        Execution execution = executor.executePlan(userMessage, plan, policy, turn.history(), trace, replyFormat);
         CriticReviewResult review = critic.review(userMessage, plan, policy, execution);
         int rounds = 0;
         while (!review.approved() && rounds < MAX_REFLECTION_ROUNDS) {
-            execution = executor.revise(userMessage, policy, turn.history(), execution, review.critiqueComment());
+            execution = executor.revise(userMessage, policy, turn.history(), execution, review.critiqueComment(), replyFormat);
             rounds++;
             review = critic.review(userMessage, plan, policy, execution);
         }

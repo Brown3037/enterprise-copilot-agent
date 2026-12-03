@@ -36,12 +36,7 @@ public class ChatRequestSupport {
         this.modelConfigured = StringUtils.hasText(apiKey) && !"sk-placeholder".equals(apiKey.strip());
     }
 
-    public void check(ChatRequest request) {
-        checkInput(request);
-        requireModel();
-    }
-
-    void requireModel() {
+    public void requireModel() {
         if (!modelConfigured) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "模型 API Key 尚未配置");
         }
@@ -83,6 +78,10 @@ public class ChatRequestSupport {
         auditLog.setLatencyMs(latencyMs);
         try {
             auditLogs.insert(auditLog);
+            var turn = request.getFeedbackTurn();
+            if (turn != null && failure == null && auditLog.getId() != null && StringUtils.hasText(reply)) {
+                auditLogs.linkFeedbackTurn(turn.id().toString(), auditLog.getId(), turn.mode());
+            }
         } catch (RuntimeException error) {
             log.error("对话审计写入失败", error);
         }

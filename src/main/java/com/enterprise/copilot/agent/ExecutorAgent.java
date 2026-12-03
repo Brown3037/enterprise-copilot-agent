@@ -51,10 +51,10 @@ public class ExecutorAgent {
     }
 
     public Execution executePlan(String userMessage, ExecutionPlan plan, String policy, List<Message> history,
-                                 ToolTraceContext trace) {
+                                 ToolTraceContext trace, String replyFormat) {
         var run = new WorkflowTools(plan, StringUtils.hasText(policy));
         String input = "【原始请求】\n" + userMessage + "\n【有序计划】\n" + plan.steps();
-        var prompt = prompt(policy, SYSTEM, history, input);
+        var prompt = prompt(policy, SYSTEM, history, input, replyFormat);
         if (!run.callbacks.isEmpty()) {
             prompt.tools(run.callbacks).toolContext(Map.of(ToolTraceContext.CONTEXT_KEY, trace));
         }
@@ -62,21 +62,21 @@ public class ExecutorAgent {
     }
 
     public Execution revise(String userMessage, String policy, List<Message> history, Execution execution,
-                             String feedback) {
+                             String feedback, String replyFormat) {
         String input = """
                 【原始请求】%s
                 【实际工具参数与结果】%s
                 【原草稿】%s
                 【审查意见】%s
                 """.formatted(userMessage, execution.toolResults(), execution.reply(), feedback);
-        return new Execution(requiredReply(prompt(policy, REFLECTION, history, input)), execution.toolResults());
+        return new Execution(requiredReply(prompt(policy, REFLECTION, history, input, replyFormat)), execution.toolResults());
     }
 
     private ChatClient.ChatClientRequestSpec prompt(String policy, String instructions, List<Message> history,
-                                                    String input) {
+                                                    String input, String replyFormat) {
         List<Message> messages = new ArrayList<>();
-        messages.add(new SystemMessage(ChatClientConfig.systemPromptWithPolicy(
-                StringUtils.hasText(policy) ? policy : "本轮没有匹配的政策条款。") + instructions));
+        messages.add(new SystemMessage(ChatClientConfig.systemPromptWithContext(
+                StringUtils.hasText(policy) ? policy : "本轮没有匹配的政策条款。", replyFormat) + instructions));
         messages.addAll(history);
         messages.add(new UserMessage(input));
         return client.prompt(new Prompt(messages));

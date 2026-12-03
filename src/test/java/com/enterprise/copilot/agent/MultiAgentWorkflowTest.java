@@ -10,6 +10,7 @@ import com.enterprise.copilot.entity.ServiceTicket;
 import com.enterprise.copilot.mapper.BizOrderMapper;
 import com.enterprise.copilot.mapper.ChatAuditLogMapper;
 import com.enterprise.copilot.mapper.ServiceTicketMapper;
+import com.enterprise.copilot.memory.CustomerContinuityService;
 import com.enterprise.copilot.memory.RedisChatMemory;
 import com.enterprise.copilot.security.PromptGuardrailService;
 import com.enterprise.copilot.security.RedisRateLimiter;
@@ -94,7 +95,8 @@ class MultiAgentWorkflowTest {
         var ticketService = new AfterSalesTicketService(orders, tickets, knowledge, mock(JdbcTemplate.class));
         var customerTools = new CustomerServiceTools(orders, tickets, ticketService);
         var orchestrator = new MultiAgentOrchestratorService(new PlannerAgent(model),
-                new ExecutorAgent(model, customerTools, json), new CriticAgent(model), chat, knowledge, memory, requests);
+                new ExecutorAgent(model, customerTools, json), new CriticAgent(model), chat, knowledge, memory, requests,
+                new CustomerContinuityService(mock(JdbcTemplate.class)));
         mvc = MockMvcBuilders.standaloneSetup(new ChatController(chat, memory, orchestrator,
                         mock(LangGraphBridgeService.class), new SimpleMeterRegistry()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
@@ -170,6 +172,16 @@ class MultiAgentWorkflowTest {
         verify(rateLimiter).acquire("U1001");
         verify(audit).insert(any(ChatAuditLog.class));
         verifyNoInteractions(knowledge, memory, tickets);
+        upstream.verify();
+    }
+
+    @Test
+    void resolvesPriorCaseStatusBeforePlanning() throws Exception {
+        send("上次工单进展").andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                        "$.data.finalReply").value("最近 90 天没有查到你名下的售后工单。"));
+        verify(rateLimiter).acquire("U1001");
+        verifyNoInteractions(knowledge, memory, tickets, chat);
         upstream.verify();
     }
 

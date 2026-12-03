@@ -20,7 +20,10 @@ spring:
   sql:
     init:
       mode: always
-      schema-locations: classpath:db/ticket-review.sql
+      schema-locations:
+        - classpath:db/ticket-review.sql
+        - classpath:db/customer-profile.sql
+        - classpath:db/chat-feedback.sql
 
   data:
     redis:

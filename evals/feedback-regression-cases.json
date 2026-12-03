@@ -1,0 +1,9 @@
+[
+  {
+    "id": "FB-CLOUD-TRAFFIC-SCOPE",
+    "slice": "feedback",
+    "question": "云服务器开通后申请全额退款，10GB 的流量门槛只算公网出流量，还是也计入内网传输？",
+    "expectedClauseIds": [],
+    "rationale": "CLOUD-ACTIVE-REFUND 明确列出流量门槛，但未说明公网和内网的统计口径，应提示人工核验。"
+  }
+]

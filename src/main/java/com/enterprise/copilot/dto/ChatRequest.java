@@ -6,6 +6,8 @@ import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.UUID;
+
 @Getter
 @Setter
 public class ChatRequest {
@@ -17,7 +19,13 @@ public class ChatRequest {
     @JsonIgnore
     private String userId;
 
+    @JsonIgnore
+    private FeedbackTurn feedbackTurn;
+
     @NotBlank(message = "消息内容不能为空")
     @Size(max = 16000, message = "消息内容长度不能超过 16000")
     private String message;
+
+    public record FeedbackTurn(UUID id, String mode) {
+    }
 }
