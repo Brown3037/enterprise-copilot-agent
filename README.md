@@ -250,6 +250,33 @@ k6 run -e SUMMARY_PATH=target/k6-tickets.json benchmarks/tickets.js
 k6 run -e SUMMARY_PATH=target/k6-chat-sse.json benchmarks/chat-sse.js
 ```
 
+## 热点订单建单压测
+
+使用同一 Java 实例的 `POST /api/internal/tickets` 对比独立订单和单个热点订单。两个场景都由 k6 每波并发发出 20 个请求，共 90 波，目标波间隔 500 毫秒。先运行热点组，再运行独立组；每组前使用额外的 100 个不同订单预热。正式订单起始都没有工单，请求使用相同的客户和工单类型，并省略 `Idempotency-Key`，以走订单行锁和待审核工单防重路径。 [k6 批量并发](https://grafana.com/docs/k6/latest/javascript-api/k6-http/batch/)
+
+P95 以成功响应的 k6 HTTP 耗时计算。MySQL 行锁等待次数和累计等待毫秒分别取 `Innodb_row_lock_waits`、`Innodb_row_lock_time` 的组内前后差。计数来自独立 MySQL 实例，采样窗口覆盖正式请求开始到全部响应完成。工单数来自每组结束后的 MySQL 查询。 [MySQL 状态变量](https://dev.mysql.com/doc/refman/8.0/en/server-status-variables.html#statvar_Innodb_row_lock_time)
+
+### 实测结果
+
+2026-12-03 10:22（北京时间），在 Windows 11 单机上使用 Corretto 21.0.13.1、默认 HikariCP、MySQL 8.0.45、Redis 7.4.8、RabbitMQ 4.3.8 和 k6 2.3.0。CPU 为 i7-11800H（8 核 16 线程），内存约 15.7 GiB，请求走本机回环。
+
+| 场景 | 时长 | 请求数 | P95 | 行锁等待次数 | 累计行锁等待 | `CREATED` / `EXISTING` | 实际工单数 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 独立订单 | 45.05 s | 1,800 | 20.54 ms | 2 | 7 ms | 1,800 / 0 | 1,800 |
+| 同一热点订单 | 45.05 s | 1,800 | 27.08 ms | 1,710 | 11,446 ms | 1 / 1,799 | 1 |
+
+两组均为零错误，全部 90 波都在目标波间隔内完成。热点组所有响应返回同一个工单号，数据库中该订单只有一张 `OPEN` 工单。热点组出现了更多行锁等待，P95 增加 6.54 毫秒。两组的延迟还包含各自的业务路径，独立组逐单创建，热点组从首波开始主要复用已有工单。
+
+### 复现
+
+将 Java 服务和脚本的 `-MySqlPort` 指向同一个隔离 MySQL 实例。先执行 `src/main/resources/db/init.sql` 再启动 Java，设置回环访问地址、`COPILOT_LANGGRAPH_TOKEN` 和 MySQL 连接环境。脚本为新库导入测试订单，发现该库已有 `ORD-CONT` 工单时会退出。端口和可执行文件路径可按实际环境指定，MySQL 客户端通过常规客户端配置或 `MYSQL_PWD` 读取凭据。
+
+```powershell
+./benchmarks/run-ticket-contention.ps1 -BaseUrl http://127.0.0.1:38083 -MySqlPort 35717 -MySqlUser root
+```
+
+`target/ticket-contention/report.json` 保存工单计数、锁等待快照和汇总，同目录保留各轮 k6 原始摘要。
+
 ## 售后政策检索对照评测
 
 默认知识库有 25 个售后政策分片，覆盖云服务与软件订阅（9 条）、智能硬件（9 条）和企业专线（7 条）。新增条款为演示政策，供咨询检索引用。可执行的 7 条建单规则由事务服务单独校验。
