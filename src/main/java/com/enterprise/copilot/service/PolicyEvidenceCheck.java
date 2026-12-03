@@ -26,7 +26,49 @@ final class PolicyEvidenceCheck {
             + "(?:统计|计量|计算)口径|(?:怎么|如何)(?:计|算|统计)";
     private static final String TRAFFIC_ACCOUNTING_EVIDENCE = "计入|算入|纳入|计作|(?:只|仅)(?:统计|计|算)|"
             + "不(?:统计|算)";
+    private static final String APPLICATION_SUBMISSION =
+            "(?:提交|递交|发起|受理)(?:降配|变更)?申请|(?:降配|变更)申请|申请(?:截止|时限|期限)";
+    private static final String APPLICATION_CUTOFF = "提前\\s*" + DURATION
+            + "|(?:到期|周期开始|账期开始)前\\s*" + DURATION
+            + "|(?:截止到|截止至|截至)\\s*(?:每月|\\d{1,2}月)\\s*\\d{1,2}[日号]";
+    private static final String INVOICE_DOWNLOAD_LINK =
+            "(?:下载|取票)链接|(?:发票|票据)(?:链接|下载地址)|下载地址";
+    private static final String POST_REPAIR_COVERAGE =
+            "免费返修|返修(?:期|期限|保障|质保)|(?:维修|换件)后.{0,6}(?:保障|保修|质保)|(?:维修|换件)(?:保修|质保)(?:期|期限)";
+    private static final String INSTALLMENT_PAYMENT = "月供|分期(?:付款|账单|合同|还款)?|剩余期款";
+    private static final String INSTALLMENT_ACTION = "停扣|停止(?:扣款|扣费|还款)?|继续(?:扣款|扣费|还款)|"
+            + "终止|解除|取消|结清|另行处理|照常还款";
+    private static final String NEW_AND_OLD_SITE = "新旧(?:址|地址|两地|办公室)|两个地址|两地|"
+            + "(?:新址|新地址).{0,8}(?:旧址|旧地址|原址)|(?:旧址|旧地址|原址).{0,8}(?:新址|新地址)";
+    private static final String PARALLEL_NETWORK_ACCESS =
+            "(?:同时|并行)[^。;?!，,]{0,12}(?:接入|联网|通网|在线|开通专线|使用专线)|双线并行";
+    // The site names can occur inside the access phrase, for example “同时保留新址和旧址的网络接入”.
+    private static final String PARALLEL_SITE_ACCESS = "(?:^|[。;?!\\r\\n])"
+            + "(?=[^。;?!\\r\\n]*(?:" + NEW_AND_OLD_SITE + "))"
+            + "[^。;?!\\r\\n]*(?:" + PARALLEL_NETWORK_ACCESS + ")";
+    private static final String SPEED_TEST_ENDPOINT = "(?:测速|测试)(?:使用的|用的)?(?:服务器|节点|端点|站点)|"
+            + "(?:测速|测试)[^。;?!，,]{0,8}(?:域名|IP\\s*地址|URL)";
+    private static final String NETWORK_ADDRESS =
+            "\\b(?:[A-Z0-9-]+\\.)+[A-Z]{2,63}\\b|\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b";
+    private static final String SPEED_TEST_RUN = "(?:每次|单次)(?:带宽)?(?:测速|测试)|测速(?:的)?(?:时长|持续时间|耗时)";
+    private static final String SPEED_TEST_DURATION = NUMBER + "\\s*(?:秒(?:钟)?|分钟|小时)";
     private static final List<Condition> CONDITIONS = List.of(
+            fact(near(APPLICATION_SUBMISSION, "最晚|最迟|提前|截止|截至"),
+                    near(APPLICATION_SUBMISSION, APPLICATION_CUTOFF)),
+            fact(near(INVOICE_DOWNLOAD_LINK, "有效期|保留(?:期|时长)|(?:有效|保留|过期|失效).{0,6}(?:" + TIME_QUESTION
+                            + ")|(?:会不会|是否|多久|何时|什么时候)(?:过期|失效)"),
+                    near(INVOICE_DOWNLOAD_LINK, "(?:保留|有效(?:期为)?)[^。;，,]{0,4}" + DURATION
+                            + "|" + DURATION + "[^。;，,]{0,12}(?:有效|过期|失效)|永久有效|长期有效|不过期")),
+            fact(near(POST_REPAIR_COVERAGE, TIME_QUESTION + "|期限|有效期"),
+                    near(POST_REPAIR_COVERAGE, DURATION) + "|(?:不提供|不支持|没有)免费返修"),
+            fact(near(INSTALLMENT_PAYMENT, INSTALLMENT_ACTION),
+                    near(INSTALLMENT_PAYMENT, INSTALLMENT_ACTION)),
+            fact(PARALLEL_SITE_ACCESS, PARALLEL_SITE_ACCESS),
+            fact(near(SPEED_TEST_ENDPOINT, "指定|推荐|哪个|哪些|什么|哪里|哪台|是否|有没有|有无|多少"),
+                    near(SPEED_TEST_ENDPOINT, NETWORK_ADDRESS + "|不指定|无固定|任意|任选")),
+            fact(near(SPEED_TEST_RUN, "持续|时长|至少|" + TIME_QUESTION),
+                    near(SPEED_TEST_RUN, "(?:持续|至少|时长(?:为)?|不得少于)\\s*" + SPEED_TEST_DURATION
+                            + "|无(?:最短|固定)?时长要求")),
             fact("税率|税点|税额", "(?:税率|税点|税额)[^。;]{0,16}" + AMOUNT + "|免税|零税率"),
             fact("(?:发票|开票).{0,14}(?:金额|实付|实收)|(?:金额|实付).{0,12}(?:发票|开票)",
                     "(?:发票|开票)[^。;]{0,22}(?:已支付金额|实付金额)|(?:已支付金额|实付金额)[^。;]{0,18}(?:发票|开票)"),

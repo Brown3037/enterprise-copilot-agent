@@ -1,0 +1,86 @@
+[
+  {
+    "id": "C14A",
+    "pairedNoAnswerId": "F14",
+    "question": "软件订阅准备降配，旧周期还有一周。按政策，新规格和价格要到哪一期才生效？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-DOWNGRADE"],
+    "rationale": "询问降配生效周期。条款明确新规格与价格从下一订阅周期生效。"
+  },
+  {
+    "id": "C14B",
+    "pairedNoAnswerId": "F14",
+    "question": "软件订阅已经提交降配申请，原订阅到期前还能继续用当期配置和服务权益吗？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-DOWNGRADE"],
+    "rationale": "询问现有配置与权益的保留。条款明确保留至当期到期。"
+  },
+  {
+    "id": "C16A",
+    "pairedNoAnswerId": "F16",
+    "question": "软件订阅电子发票要发到邮箱。为企业抬头开票，除订单号、发票抬头和电子邮箱外，还需要提供哪些企业资料？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-INVOICE"],
+    "rationale": "询问公司抬头开票所需资料。条款明确还需纳税人识别号。"
+  },
+  {
+    "id": "C16B",
+    "pairedNoAnswerId": "F16",
+    "question": "为软件订阅申请电子发票，发票金额按已支付的金额开，还是按后续待支付的金额开？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-INVOICE"],
+    "rationale": "询问电子发票的开票金额。条款明确与已支付金额对应。"
+  },
+  {
+    "id": "C18A",
+    "pairedNoAnswerId": "F18",
+    "question": "这台智能硬件已经过保，维修中心收件检测后出了报价。客户确认报价前，维修中心可以直接开始付费维修吗？",
+    "expectedClauseIds": ["HARDWARE-OUT-OF-WARRANTY"],
+    "rationale": "询问过保付费维修的报价确认顺序。条款明确由客户确认报价后安排维修。"
+  },
+  {
+    "id": "C18B",
+    "pairedNoAnswerId": "F18",
+    "question": "我的智能硬件过保后付费维修，设备已经寄出。寄件物流单号可以用来查询检测或寄回状态吗？",
+    "expectedClauseIds": ["HARDWARE-REPAIR-TRACKING"],
+    "rationale": "询问寄修进度的查询凭证和状态范围。条款允许使用寄件物流单号。"
+  },
+  {
+    "id": "C19A",
+    "pairedNoAnswerId": "F19",
+    "question": "智能硬件是分期买的，签收还没到七天。外包装完好也没激活绑定，按七天无理由政策能申请退货或换货吗？",
+    "expectedClauseIds": ["HARDWARE-RETURN"],
+    "rationale": "分期是背景。问题询问签收时限、完好包装和未激活是否符合退换货条件。"
+  },
+  {
+    "id": "C19B",
+    "pairedNoAnswerId": "F19",
+    "question": "智能硬件是分期买的，整套已经符合退货条件。随订单领的实物赠品要不要和主商品一起寄回？",
+    "expectedClauseIds": ["HARDWARE-GIFT-RETURN"],
+    "rationale": "问题询问随套装领取的赠品。条款明确实物赠品和主商品一并寄回。"
+  },
+  {
+    "id": "C20A",
+    "pairedNoAnswerId": "F20",
+    "question": "旧办公室仍在办公，已开通的企业专线拟迁址。办理迁移时，应填写线路编号和旧址还是新址？",
+    "expectedClauseIds": ["DEDICATED-ADDRESS-RELOCATION"],
+    "rationale": "询问迁址申请所需信息。条款要求提供线路编号和新地址。"
+  },
+  {
+    "id": "C20B",
+    "pairedNoAnswerId": "F20",
+    "question": "已开通的企业专线要迁到新办公室。是先核对新址接入资源再给迁移方案，还是先给方案再安排勘察？",
+    "expectedClauseIds": ["DEDICATED-ADDRESS-RELOCATION"],
+    "rationale": "询问勘察与告知方案的先后。条款明确先核对接入资源，再告知方案和预计周期。"
+  },
+  {
+    "id": "C21A",
+    "pairedNoAnswerId": "F21",
+    "question": "企业专线网速低于签约带宽，准备做测速核验。测试终端应有线直连接入设备，还是连办公室的 Wi-Fi 测？",
+    "expectedClauseIds": ["DEDICATED-SPEED-TEST"],
+    "rationale": "询问测速终端的连接方式。条款要求使用有线终端直连接入设备。"
+  },
+  {
+    "id": "C21B",
+    "pairedNoAnswerId": "F21",
+    "question": "企业专线疑似没有跑满签约带宽。测速记录要写下这次测试的时间和结果，还是只上报测出来的速率？",
+    "expectedClauseIds": ["DEDICATED-SPEED-TEST"],
+    "rationale": "询问要保存的测速记录。条款明确要记录测试时间和结果。"
+  }
+]

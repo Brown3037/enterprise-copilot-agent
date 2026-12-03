@@ -49,6 +49,7 @@ class BusinessPolicyEvaluationTest {
         var knowledge = new KnowledgeBaseService(corpus, mock(BizOrderMapper.class));
         var benchmark = JSON.readValue(EVALS.resolve("business-policy-benchmark.json").toFile(), Benchmark.class);
         var holdout = readHoldout(benchmark);
+        var contrasts = readContrasts(holdout);
         var feedback = readFeedback();
         var workflowCases = benchmark.workflowBoundaries();
         var knownClauses = snapshot.documents().stream().map(doc -> doc.getMetadata().get("clause").toString())
@@ -56,11 +57,14 @@ class BusinessPolicyEvaluationTest {
         assertThat(benchmark.knownHoldoutMisses()).isSubsetOf(holdout.stream()
                 .filter(item -> item.expectedClauseIds().isEmpty()).map(PolicyCase::id).toList());
         validateCases(holdout, knownClauses);
+        validateCases(contrasts, knownClauses);
         validateCases(feedback, knownClauses);
-        assertThat(Stream.concat(Stream.concat(holdout.stream().map(PolicyCase::id), feedback.stream().map(PolicyCase::id)),
-                workflowCases.stream().map(WorkflowCase::id)).toList()).doesNotHaveDuplicates();
+        var policyIds = Stream.of(holdout, contrasts, feedback).flatMap(List::stream).map(PolicyCase::id);
+        assertThat(Stream.concat(policyIds, workflowCases.stream().map(WorkflowCase::id)).toList())
+                .doesNotHaveDuplicates();
 
         var holdoutResults = holdout.stream().map(item -> evaluatePolicy(knowledge, item)).toList();
+        var contrastResults = contrasts.stream().map(item -> evaluatePolicy(knowledge, item)).toList();
         var feedbackResults = feedback.stream().map(item -> evaluatePolicy(knowledge, item)).toList();
         var workflowResults = workflowCases.stream().map(item -> evaluateWorkflow(knowledge, item)).toList();
         var risks = holdoutResults.stream().collect(Collectors.groupingBy(
@@ -69,16 +73,25 @@ class BusinessPolicyEvaluationTest {
         var regressions = new ArrayList<String>();
         holdoutResults.stream().filter(row -> !row.passed() && !benchmark.knownHoldoutMisses().contains(row.label().id()))
                 .map(row -> row.label().id()).forEach(regressions::add);
-        feedbackResults.stream().filter(row -> !row.passed()).map(row -> row.label().id()).forEach(regressions::add);
+        Stream.concat(contrastResults.stream(), feedbackResults.stream()).filter(row -> !row.passed())
+                .map(row -> row.label().id()).forEach(regressions::add);
         workflowResults.stream().filter(row -> !row.passed()).map(row -> row.label().id()).forEach(regressions::add);
         List<String> remainingKnownMisses = holdoutResults.stream()
                 .filter(row -> !row.passed() && benchmark.knownHoldoutMisses().contains(row.label().id()))
                 .map(row -> row.label().id()).toList();
         var report = new Report(snapshot.revision(), embedding.fingerprint(), risks, summarize(holdoutResults),
-                summarize(feedbackResults), workflowResults.stream().filter(WorkflowResult::passed).count(),
-                remainingKnownMisses, regressions, holdoutResults, feedbackResults, workflowResults);
+                summarize(contrastResults), summarize(feedbackResults),
+                workflowResults.stream().filter(WorkflowResult::passed).count(), remainingKnownMisses, regressions,
+                holdoutResults, contrastResults, feedbackResults, workflowResults);
         writeReport(report);
         assertThat(regressions).as("New policy regressions (see target/business-policy-eval.json)").isEmpty();
+
+        var pairedNoAnswerIds = contrasts.stream().map(PolicyCase::slice).collect(Collectors.toSet());
+        assertThat(holdout).filteredOn(item -> pairedNoAnswerIds.contains(item.id())).allSatisfy(item -> {
+            assertThat(knowledge.buildRagContext(item.question(), "U1001").insufficient()).as(item.id()).isTrue();
+            assertThat(knowledge.buildSpecificPolicyContext(item.question(), "U1001")).as(item.id())
+                    .hasValueSatisfying(context -> assertThat(context.insufficient()).isTrue());
+        });
     }
 
     private static List<PolicyCase> readHoldout(Benchmark benchmark) throws IOException {
@@ -102,6 +115,19 @@ class BusinessPolicyEvaluationTest {
             assertThat(item.slice()).isIn(FEEDBACK_SLICES);
         });
         return cases;
+    }
+
+    private static List<PolicyCase> readContrasts(List<PolicyCase> holdout) throws IOException {
+        List<AnswerableContrast> cases = JSON.readValue(EVALS.resolve("after-sales-answerable-contrasts.json").toFile(),
+                new TypeReference<>() {});
+        var noAnswerIds = holdout.stream().filter(item -> item.expectedClauseIds().isEmpty())
+                .map(PolicyCase::id).toList();
+        assertThat(cases).isNotEmpty().allSatisfy(item -> {
+            assertThat(item.pairedNoAnswerId()).isIn(noAnswerIds);
+            assertThat(item.expectedClauseIds()).isNotEmpty();
+        });
+        return cases.stream().map(item -> new PolicyCase(item.id(), item.pairedNoAnswerId(), item.question(),
+                item.expectedClauseIds(), item.rationale())).toList();
     }
 
     private static void validateCases(List<PolicyCase> cases, Set<String> knownClauses) {
@@ -170,6 +196,7 @@ class BusinessPolicyEvaluationTest {
                 """);
         report.bySlice().forEach((slice, metrics) -> appendMetrics(summary, slice, metrics));
         appendMetrics(summary, "holdout total", report.holdout());
+        appendMetrics(summary, "answerable contrasts", report.answerableContrasts());
         appendMetrics(summary, "promoted feedback", report.feedback());
         summary.append("\nWorkflow boundaries passed: %d/%d.\n\n".formatted(
                 report.passedWorkflowCases(), report.workflowResults().size()));
@@ -194,6 +221,9 @@ class BusinessPolicyEvaluationTest {
 
     record PolicyCase(String id, String slice, String question, List<String> expectedClauseIds, String rationale) {}
 
+    record AnswerableContrast(String id, String pairedNoAnswerId, String question, List<String> expectedClauseIds,
+                              String rationale) {}
+
     record PolicyResult(PolicyCase label, List<String> candidateClauseIds, List<String> returnedClauseIds, boolean passed) {}
 
     enum TicketDecision { ALLOW, REVIEW, DENY, NO_RULE }
@@ -207,8 +237,9 @@ class BusinessPolicyEvaluationTest {
 
     record Metrics(int cases, long answerable, long allGoldClauses, long noAnswer, long noAnswerFalseReturns) {}
 
-    record Report(String corpusRevision, String embedding, Map<String, Metrics> bySlice, Metrics holdout, Metrics feedback,
-                  long passedWorkflowCases, List<String> remainingKnownMisses, List<String> regressions,
-                  List<PolicyResult> holdoutResults, List<PolicyResult> feedbackResults,
+    record Report(String corpusRevision, String embedding, Map<String, Metrics> bySlice, Metrics holdout,
+                  Metrics answerableContrasts, Metrics feedback, long passedWorkflowCases,
+                  List<String> remainingKnownMisses, List<String> regressions, List<PolicyResult> holdoutResults,
+                  List<PolicyResult> contrastResults, List<PolicyResult> feedbackResults,
                   List<WorkflowResult> workflowResults) {}
 }

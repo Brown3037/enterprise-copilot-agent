@@ -6,7 +6,7 @@
     "missing_condition": ["F13", "F14", "F15", "F16", "F17", "F18", "F19", "F20", "F21", "F22"],
     "out_of_scope": ["F23", "F24"]
   },
-  "knownHoldoutMisses": ["F14", "F16", "F18", "F19", "F20", "F21"],
+  "knownHoldoutMisses": [],
   "workflowBoundaries": [
     {
       "id": "B01",
