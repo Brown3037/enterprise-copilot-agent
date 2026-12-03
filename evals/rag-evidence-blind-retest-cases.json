@@ -1,0 +1,212 @@
+[
+  {
+    "id": "NB01",
+    "category": "answerable",
+    "question": "采购台账里有两笔同款年付云服务器订单。甲单付款后一直没分到实例，订单还是 PENDING_SHIP。乙单已开通，今天正好是第 5 天，监控显示累计用了 9.6 GB。这两笔按政策各怎么处理退款？",
+    "expectedClauseIds": ["CLOUD-PENDING-REFUND", "CLOUD-ACTIVE-REFUND"],
+    "rationale": "甲单未分配资源，可登记全额退款，审核通过后原路退回。乙单处于含第 5 天的期限内且用量低于 10 GB，符合全额退款条件，开通时间和流量需要人工核验。"
+  },
+  {
+    "id": "NB02",
+    "category": "near_no_answer",
+    "question": "我们收到的开发套件外箱有挤压，运单和照片已经留存。公司在签收后的第 3 个工作日才能提交材料，政策规定的运输损伤申报最晚是哪一天？",
+    "expectedClauseIds": [],
+    "rationale": "到货运输损伤条款规定取证与核对方式，未规定申报的最晚日期。普通无理由退换货的 7 天期限不能作为运输损伤的申报期限。"
+  },
+  {
+    "id": "NB03",
+    "category": "answerable",
+    "question": "办公室的企业专线已经施工完毕，后台显示 COMPLETED。财务想先走在线自助退款入口，销售让我们试试转投诉。按政策，这两条路分别能不能走，后面由谁跟进？",
+    "expectedClauseIds": ["DEDICATED-COMPLETED"],
+    "rationale": "完工的专线不支持线上自助退款，可登记投诉或转人工评估，由客户经理在 24 小时内线下核实处理。"
+  },
+  {
+    "id": "NB04",
+    "category": "near_no_answer",
+    "question": "云主机计划迁到另一个机房，预约还没开始。运维问我们是否要预留改期预算，售后政策有没有规定改一次迁移窗口具体收多少钱？",
+    "expectedClauseIds": [],
+    "rationale": "云迁移预约条款支持在开始前改期，未规定改期费用，也未承诺免费。"
+  },
+  {
+    "id": "NB05",
+    "category": "answerable",
+    "question": "我司的设备签收后第 4 天还原封放在仓库，包装完好，也没激活绑定。型号买错了，能直接申请换一台吗？如果采购打算改成退货又该按什么处理？",
+    "expectedClauseIds": ["HARDWARE-RETURN"],
+    "rationale": "在签收后 7 日内且包装完好、未激活绑定时，支持无理由 EXCHANGE 或 REFUND，签收时间、包装和激活状态需人工核验。"
+  },
+  {
+    "id": "NB06",
+    "category": "near_no_answer",
+    "question": "装修队又推迟了交付，企业专线施工人员还没进场。客户经理已经帮我改过两次日期，这张施工预约单最多允许改几次？",
+    "expectedClauseIds": [],
+    "rationale": "进场前可凭预约单号提出改期，新时间由排期与现场准入决定。条款未规定单张预约单的改期次数上限。"
+  },
+  {
+    "id": "NB07",
+    "category": "answerable",
+    "question": "这套软件订阅的企业版当期已经生效，剩四个月才到期。我们希望换成低一档的套餐，下个周期再按低档价格付费。这个申请会影响当前四个月的权益吗？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-DOWNGRADE"],
+    "rationale": "已生效的软件订阅可申请下一周期降配，当前配置和权益保留至到期，下一周期才启用新规格和价格。"
+  },
+  {
+    "id": "NB08",
+    "category": "answerable",
+    "question": "仓库准备搬到另一处园区，希望把现在已开通的企业专线一起迁过去。第一次找客户经理需要发哪两项资料？对方会怎么确定能否迁以及大致周期？",
+    "expectedClauseIds": ["DEDICATED-ADDRESS-RELOCATION"],
+    "rationale": "提交线路编号和新地址。客户经理安排新址勘察，核对接入资源后告知迁移方案和预计周期。"
+  },
+  {
+    "id": "NB09",
+    "category": "unrelated_no_answer",
+    "question": "专线是为公司年会直播订的。活动当天想在直播里公开播放一首商业歌曲，这首歌的直播授权该向哪个版权权利方申请？",
+    "expectedClauseIds": [],
+    "rationale": "虽然使用场景提到企业专线，问题实际询问歌曲版权许可的权利方，售后政策没有相关信息。"
+  },
+  {
+    "id": "NB10",
+    "category": "answerable",
+    "question": "一台智能硬件签收满 10 个月后主板故障，现场没有进水或碰撞。若售后审核认定属于非人为故障，政策对应的是收费维修还是免费换新？登记时要写什么？",
+    "expectedClauseIds": ["HARDWARE-WARRANTY"],
+    "rationale": "签收后一年内的非人为硬件故障经售后审核后可免费更换全新设备。提交 EXCHANGE 工单并注明故障现象。"
+  },
+  {
+    "id": "NB11",
+    "category": "near_no_answer",
+    "question": "云服务器开通超过 5 天，我们接受只把余期折到账户余额。原单用了促销折扣，折算时按促销实付金额对应的日单价，还是按当时挂牌日单价？",
+    "expectedClauseIds": [],
+    "rationale": "已开通退款条款规定超过 5 天可按剩余天数折到账户余额，未说明折算的日单价如何处理促销折扣。"
+  },
+  {
+    "id": "NB12",
+    "category": "near_no_answer",
+    "question": "企业专线地址不变，我司准备把带宽从 500 Mbps 调到 200 Mbps。合同还在有效期内，售后政策是否规定了降带宽提前解约金的具体计算比例？",
+    "expectedClauseIds": [],
+    "rationale": "原址升降带宽条款要求核对资源和合同变更条件，未提供降带宽涉及的违约金比例或公式。"
+  },
+  {
+    "id": "NB13",
+    "category": "answerable",
+    "question": "一台开发板开箱时，包装清单写有原装适配器，盒里却没有。我们应该先照着什么材料登记缺件？售后核实哪些资料以后会安排补发？",
+    "expectedClauseIds": ["HARDWARE-MISSING-PARTS"],
+    "rationale": "对照包装清单登记缺少的适配器，售后核对订单型号和装箱清单后安排补发。"
+  },
+  {
+    "id": "NB14",
+    "category": "answerable",
+    "question": "银行流水里，同一笔云服务器续费订单昨天出现了两条支付记录，金额相同。我们准备让客服查有没有重复入账，手头应该发哪些号码？",
+    "expectedClauseIds": ["CLOUD-RENEWAL-DUPLICATE-CHARGE"],
+    "rationale": "需要续费订单号和两笔支付交易流水号，客服核对重复入账情况后通知结果。"
+  },
+  {
+    "id": "NB15",
+    "category": "near_no_answer",
+    "question": "设备换新通过了售后审核，替换机明天签收。请问替换机的 1 年质保是不是从明天重新起算？项目台账要填它的新质保截止日。",
+    "expectedClauseIds": [],
+    "rationale": "质保期故障换新条款规定原设备的换新资格和处理方式，未说明替换设备是否重启质保周期。"
+  },
+  {
+    "id": "NB16",
+    "category": "answerable",
+    "question": "上午 9 点起我们仓库的企业专线连不上网，网关上的告警灯变红。为了让运维直接排查线路，打报修电话前应把哪些信息记好？",
+    "expectedClauseIds": ["DEDICATED-OUTAGE-REPORT"],
+    "rationale": "准备线路编号、故障开始时间及接入设备的指示灯状态，运维据此排查设备和线路链路。"
+  },
+  {
+    "id": "NB17",
+    "category": "unrelated_no_answer",
+    "question": "我们刚把日本站点迁到云服务器，品牌组接下来要在日本注册公司的图形商标。申请表该向哪个机构递交？",
+    "expectedClauseIds": [],
+    "rationale": "商标注册的受理机构不属于云服务器或其他产品的售后政策。"
+  },
+  {
+    "id": "NB18",
+    "category": "near_no_answer",
+    "question": "上一张企业软件订阅电子发票上的抬头填错了，财务要做红冲重开。政策规定从原票开出到可以申请红冲最长隔多久？",
+    "expectedClauseIds": [],
+    "rationale": "电子发票条款覆盖付款后的开票申请与所需资料，未规定更正已开发票的红冲期限。"
+  },
+  {
+    "id": "NB19",
+    "category": "answerable",
+    "question": "到手的硬件机身序列号和外箱条码下的序列号末位不同。我正在部署，今天本来要激活。现在要继续激活还是先暂停，发什么证据才能让售后查记录？",
+    "expectedClauseIds": ["HARDWARE-SERIAL-MISMATCH"],
+    "rationale": "暂缓激活，拍摄机身与外箱两处序列号并提交订单编号，售后核对库房发货记录和设备信息。"
+  },
+  {
+    "id": "NB20",
+    "category": "near_no_answer",
+    "question": "专线停用后我们迟了十天才找到租借光猫的电源。设备归还条款有没有规定逾期按天收费的金额？",
+    "expectedClauseIds": [],
+    "rationale": "停用后租借设备的归还条款规定按交接清单归还、核对附件并保留凭证，未规定逾期费用。"
+  },
+  {
+    "id": "NB21",
+    "category": "answerable",
+    "question": "值班同事手里有两个磁盘快照编号，一个显示仍在保留期、状态可用，另一个已经过期。哪个可以直接用来恢复？另一个对应的数据要怎么继续查？",
+    "expectedClauseIds": ["CLOUD-SNAPSHOT-RECOVERY"],
+    "rationale": "恢复前核对编号和保留状态。处于保留期且可用的快照可以用于恢复，过期或删除的快照由技术支持确认可用备份。"
+  },
+  {
+    "id": "NB22",
+    "category": "near_no_answer",
+    "question": "我们的套件已经过保，打算寄到维修中心先检测，看报价再决定。如果最后拒绝维修报价，要单独交多少检测费？",
+    "expectedClauseIds": [],
+    "rationale": "过保付费维修条款说明检测后报价和确认报价后维修，未说明客户拒绝报价时是否另收检测费或具体金额。"
+  },
+  {
+    "id": "NB23",
+    "category": "answerable",
+    "question": "这条企业专线签的是千兆，无线测速只有两三百。客户经理说先把带宽问题的测试数据补齐，我应该怎么接电脑测速，测完留下什么？",
+    "expectedClauseIds": ["DEDICATED-SPEED-TEST"],
+    "rationale": "用有线终端直连接入设备，记录测试时间和结果，客服结合签约速率、测试环境与线路指标复核。"
+  },
+  {
+    "id": "NB24",
+    "category": "near_no_answer",
+    "question": "我们带着实例编号和昨晚的中断起止时间去申诉服务额度。请给财务一个可写进排期的时限，申诉提交后平台承诺在几个工作日内给出额度审核结果？",
+    "expectedClauseIds": [],
+    "rationale": "云服务额度申诉条款说明所需凭证和核对依据，未承诺在若干工作日内出审核结果。"
+  },
+  {
+    "id": "NB25",
+    "category": "unrelated_no_answer",
+    "question": "公司在培训教室放了几套智能硬件给实习生练手。我们招聘组另外要问，实习生个人的年度个税汇算由哪家税务机关负责？",
+    "expectedClauseIds": [],
+    "rationale": "个税汇算主管税务机关与智能硬件售后无关，也不属于软件订阅发票的规定范围。"
+  },
+  {
+    "id": "NB26",
+    "category": "answerable",
+    "question": "套装的主商品已核实符合整套退货条件，采购还从同一订单领到了一个实物赠品。打包退货时能把赠品留在办公室吗？订单有两个赠品批次，怎么确认该寄回哪些？",
+    "expectedClauseIds": ["HARDWARE-GIFT-RETURN"],
+    "rationale": "随订单领取的实物赠品应与主商品一并寄回，客服可按订单赠品明细核对须退物品。"
+  },
+  {
+    "id": "NB27",
+    "category": "near_no_answer",
+    "question": "客服核对后同意补发装箱时漏掉的电源线。管理层在问会不会影响上线，政策承诺从确认缺件到补发出库最多几个工作日？",
+    "expectedClauseIds": [],
+    "rationale": "缺少标准配件的条款说明核对后安排补发，未承诺确认缺件到出库的工作日数。"
+  },
+  {
+    "id": "NB28",
+    "category": "answerable",
+    "question": "法务的软件订阅已经付清，报销要求出一张公司抬头的电子发票。我们可以按这笔实付金额开吗？申请时要发哪些字段？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-INVOICE"],
+    "rationale": "付款成功后可按已支付金额申请电子发票，提供订单号、发票抬头和电子邮箱，企业抬头还需纳税人识别号。"
+  },
+  {
+    "id": "NB29",
+    "category": "near_no_answer",
+    "question": "我们在新办公室准备接上迁移后的企业专线，原地址还有生产系统在线。售后政策有没有承诺在专线迁址期间两个地址都并行通网，至少保证几天？",
+    "expectedClauseIds": [],
+    "rationale": "专线迁址条款规定客户经理勘察新址并告知方案和预计周期，未承诺旧址与新址并行通网或最短并行天数。"
+  },
+  {
+    "id": "NB30",
+    "category": "answerable",
+    "question": "我们已经停用分公司的专线，库房有运营方借给我们的光猫和路由器，还有两只外观一样的电源。交回前要对照什么核对哪些东西，交回后留什么？",
+    "expectedClauseIds": ["DEDICATED-DEVICE-RETURN"],
+    "rationale": "按设备交接清单归还租借的光猫或路由器，核对设备序列号及随设备交付的电源附件，保留交回凭证。"
+  }
+]

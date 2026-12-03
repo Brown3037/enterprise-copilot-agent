@@ -102,6 +102,24 @@ class RagRetrievalEvaluationTest {
     }
 
     @Test
+    void routesRepairedBlindQuestionsThroughChatPolicyEvidence() throws IOException {
+        var ids = Set.of("BL02", "BL03", "BL04", "BL10", "BL13", "BL15");
+        List<RagEvidenceEvaluationTest.Question> blindQuestions = new ObjectMapper().readValue(
+                Path.of("evals", "rag-evidence-blind-cases.json").toFile(), new TypeReference<>() {});
+        var repairedQuestions = blindQuestions.stream().filter(question -> ids.contains(question.id())).toList();
+        assertThat(repairedQuestions).extracting(RagEvidenceEvaluationTest.Question::id)
+                .containsExactlyInAnyOrderElementsOf(ids);
+        for (var question : repairedQuestions) {
+            var context = knowledge.buildRagContext(question.question(), "U1001");
+            assertThat(context.needsPolicy()).as(question.id()).isTrue();
+            assertThat(context.insufficient()).as(question.id()).isEqualTo(question.expectedClauseIds().isEmpty());
+            for (String clause : question.expectedClauseIds()) {
+                assertThat(context.evidence()).as(question.id()).contains(clause);
+            }
+        }
+    }
+
+    @Test
     void keepsTicketStatusLookupAvailableWhenTheCustomerAsksAboutItsProgress() {
         String question = "查询工单 TKT-20261129-1234 的处理进度，什么时候处理完成？";
         assertThat(knowledge.buildRagContext(question, "U1001").needsPolicy()).isFalse();

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -36,6 +37,8 @@ public class KnowledgeBaseService {
     private static final Pattern ORDER_NUMBER = Pattern.compile("\\bORD-[A-Z0-9][A-Z0-9-]{0,27}\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern QUANTITY = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(天|日|年|小时|GB|%)");
+    private static final Pattern HARDWARE_ORDER_DETAILS = Pattern.compile("签收|外包装|物流|装箱|激活绑定");
+    private static final Pattern RENEWAL_BILLING_DETAILS = Pattern.compile("对账|账单|扣款|入账|(?:支付|交易)流水");
     private static final List<List<String>> ACTIONS = List.of(
             List.of("退款", "退货", "退掉", "退费", "退订", "REFUND"),
             List.of("换货", "换新", "更换", "EXCHANGE"),
@@ -166,7 +169,7 @@ public class KnowledgeBaseService {
             return List.of();
         }
         PolicyCorpus.Snapshot snapshot = corpus.snapshot();
-        Set<ProductFamily> families = orderFamilies.isEmpty() ? queryFeatures.families() : orderFamilies;
+        Set<ProductFamily> families = queryFamilies(query, queryFeatures.families(), orderFamilies);
         List<Document> vectorHits = snapshot.store().similaritySearch(SearchRequest.builder().query(query)
                 .topK(VECTOR_TOP_K).similarityThreshold(0.0).build());
         Map<String, Double> similarity = new HashMap<>();
@@ -224,7 +227,31 @@ public class KnowledgeBaseService {
 
     private static boolean requiresPolicy(String text) {
         return !groups(text, ACTIONS).isEmpty()
-                || POLICY_TOPICS.stream().anyMatch(text::contains);
+                || POLICY_TOPICS.stream().anyMatch(text::contains)
+                || isCloudRenewalBillingQuery(text);
+    }
+
+    private static Set<ProductFamily> queryFamilies(String query, Set<ProductFamily> explicitFamilies,
+                                                   Set<ProductFamily> orderFamilies) {
+        if (!orderFamilies.isEmpty()) {
+            return orderFamilies;
+        }
+        if (!explicitFamilies.isEmpty()) {
+            return explicitFamilies;
+        }
+        // Resolve shorthand from the query before scoring. Order-based policy rules still use canonical product names.
+        var families = EnumSet.noneOf(ProductFamily.class);
+        if ((query.contains("套件") || query.contains("套装")) && HARDWARE_ORDER_DETAILS.matcher(query).find()) {
+            families.add(ProductFamily.HARDWARE);
+        }
+        if (isCloudRenewalBillingQuery(query)) {
+            families.add(ProductFamily.CLOUD);
+        }
+        return families;
+    }
+
+    private static boolean isCloudRenewalBillingQuery(String query) {
+        return query.contains("云服务") && query.contains("续费") && RENEWAL_BILLING_DETAILS.matcher(query).find();
     }
 
     private static boolean isTicketStatusQuery(String text) {

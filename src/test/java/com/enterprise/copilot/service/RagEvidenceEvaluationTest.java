@@ -39,18 +39,31 @@ class RagEvidenceEvaluationTest {
     void comparesHybridRetrievalBeforeAndAfterTheEvidenceGate(String suite, String input, String output,
                                                               int size, int answerable,
                                                               int minimumHitAt1, int minimumHitAt2) throws IOException {
-        var report = evaluateSuite(suite, input, output, size, answerable);
-        var falseReturns = report.results().stream()
-                .filter(row -> row.question().expectedClauseIds().isEmpty() && !row.afterGate().isEmpty())
-                .map(row -> row.question().id()).toList();
-        assertThat(falseReturns).as("False returns in %s", suite).isEmpty();
-        assertThat(report.overall().afterGate().hitAt1()).as("%s Hit@1", suite).isGreaterThanOrEqualTo(minimumHitAt1);
-        assertThat(report.overall().afterGate().hitAt2()).as("%s Hit@2", suite).isGreaterThanOrEqualTo(minimumHitAt2);
+        requireQuality(evaluateSuite(suite, input, output, size, answerable), minimumHitAt1, minimumHitAt2);
     }
 
     @Test
     void reportsBlindDataset() throws IOException {
-        evaluateSuite("blind", "rag-evidence-blind-cases.json", "rag-evidence-blind-eval.json", 24, 12);
+        var report = evaluateSuite("blind", "rag-evidence-blind-cases.json", "rag-evidence-blind-eval.json", 24, 12);
+        requireQuality(report, 10, 12);
+        var missingEvidence = report.results().stream()
+                .filter(row -> !coversGoldClauses(row.afterGate(), row.question().expectedClauseIds()))
+                .map(row -> row.question().id()).toList();
+        assertThat(missingEvidence).as("Incomplete evidence for the original blind set").isEmpty();
+    }
+
+    @Test
+    void reportsIndependentBlindRetest() throws IOException {
+        evaluateSuite("blind_retest", "rag-evidence-blind-retest-cases.json", "rag-evidence-blind-retest-eval.json", 30, 15);
+    }
+
+    private static void requireQuality(Report report, int minimumHitAt1, int minimumHitAt2) {
+        var falseReturns = report.results().stream()
+                .filter(row -> row.question().expectedClauseIds().isEmpty() && !row.afterGate().isEmpty())
+                .map(row -> row.question().id()).toList();
+        assertThat(falseReturns).as("False returns in %s", report.suite()).isEmpty();
+        assertThat(report.overall().afterGate().hitAt1()).as("%s Hit@1", report.suite()).isGreaterThanOrEqualTo(minimumHitAt1);
+        assertThat(report.overall().afterGate().hitAt2()).as("%s Hit@2", report.suite()).isGreaterThanOrEqualTo(minimumHitAt2);
     }
 
     private Report evaluateSuite(String suite, String input, String output, int size, int answerable) throws IOException {
@@ -140,10 +153,14 @@ class RagEvidenceEvaluationTest {
                 answerable++;
                 hitAt1 += !matches.isEmpty() && expected.contains(matches.getFirst().clauseId()) ? 1 : 0;
                 hitAt2 += matches.stream().anyMatch(hit -> expected.contains(hit.clauseId())) ? 1 : 0;
-                completeAt2 += matches.stream().map(Match::clauseId).toList().containsAll(expected) ? 1 : 0;
+                completeAt2 += coversGoldClauses(matches, expected) ? 1 : 0;
             }
         }
         return new Metrics(answerable, results.size() - answerable, hitAt1, hitAt2, completeAt2, noAnswerFalseReturns);
+    }
+
+    private static boolean coversGoldClauses(List<Match> matches, List<String> expected) {
+        return matches.stream().map(Match::clauseId).toList().containsAll(expected);
     }
 
     record Question(String id, String category, String question, List<String> expectedClauseIds, String rationale) {}

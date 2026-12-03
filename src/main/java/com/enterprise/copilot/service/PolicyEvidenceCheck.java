@@ -24,7 +24,8 @@ final class PolicyEvidenceCheck {
             + "什么|哪些|多少|还是|怎么|如何|哪(?:个|种)|几个|支持|谁负责|谁承担|由谁";
     private static final String NAMED_DETAIL_GAP = "[^。;?!，,\\r\\n]{0,22}";
     private static final String REFUND_POSTING = "到账|入账(?!户)|收到退款";
-    private static final String REFUND_PAYOUT = "打款|款项退回|原路退回|退回原.{0,12}账户";
+    private static final String REFUND_PAYOUT = "打款|款项退回|原路退回|退回原.{0,12}账户|"
+            + "(?:退回(?:到|至)?|退还至?|退到|退至)(?:原|那张|同一张)?(?:付款|支付)?(?:信用卡|银行卡|卡)";
     private static final String PAYOUT_TIME_QUESTION =
             "(?:" + REFUND_PAYOUT + ")(?:最晚|最迟|需要|要)?\\s*(?:" + TIME_QUESTION + ")"
                     + "|(?:" + TIME_QUESTION + ")[^。;?!，,]{0,10}(?:" + REFUND_PAYOUT + ")";
@@ -52,16 +53,52 @@ final class PolicyEvidenceCheck {
     private static final String PARALLEL_NETWORK_ACCESS =
             "(?:同时|并行)[^。;?!，,]{0,12}(?:接入|联网|通网|在线|开通专线|使用专线)|双线并行";
     // The site names can occur inside the access phrase, for example “同时保留新址和旧址的网络接入”.
-    private static final String PARALLEL_SITE_ACCESS = "(?:^|[。;?!\\r\\n])"
-            + "(?=[^。;?!\\r\\n]*(?:" + NEW_AND_OLD_SITE + "))"
-            + "[^。;?!\\r\\n]*(?:" + PARALLEL_NETWORK_ACCESS + ")";
+    private static final String PARALLEL_SITE_ACCESS = inSameSentence(NEW_AND_OLD_SITE, PARALLEL_NETWORK_ACCESS);
     private static final String SPEED_TEST_ENDPOINT = "(?:测速|测试)(?:使用的|用的)?(?:服务器|节点|端点|站点)|"
             + "(?:测速|测试)[^。;?!，,]{0,8}(?:域名|IP\\s*地址|URL)";
     private static final String NETWORK_ADDRESS =
             "\\b(?:[A-Z0-9-]+\\.)+[A-Z]{2,63}\\b|\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b";
     private static final String SPEED_TEST_RUN = "(?:每次|单次)(?:带宽)?(?:测速|测试)|测速(?:的)?(?:时长|持续时间|耗时)";
     private static final String SPEED_TEST_DURATION = NUMBER + "\\s*(?:秒(?:钟)?|分钟|小时)";
+    private static final String RENEWAL = "续费|续订|续约";
+    private static final String RENEWAL_OFFER = "优惠|折扣|促销价|折后价|" + NUMBER + "\\s*折";
+    private static final String OFFER_REUSE = "沿用|延续|续用|复用|套用|继续(?:使用|享受|生效|适用)|"
+            + "自动(?:用到|应用|使用|享受|抵扣)|还(?:能|会|可)(?:用|享受)";
+    private static final String OFFER_REUSE_DECISION = "(?:可|可以|允许|仍可|将|会|不再|不可|不得|不会|不予)"
+            + "(?:继续)?(?:沿用|延续|使用|享受|适用|生效|抵扣)|不(?:适用|延续|沿用|提供)|仅限(?:首年|首期|首次)";
+    private static final String DEPOSIT = "押金|保证金";
+    private static final String RETURN_MONEY = "(?:原路)?(?:退还|退回|返还)";
+    private static final String DEPOSIT_REFUND = RETURN_MONEY + "(?:设备)?(?:" + DEPOSIT + ")"
+            + "|(?:" + DEPOSIT + ")(?:的)?(?:退款|退还|退回|返还)";
+    private static final String PENDING_DEVICE_RETURN = "(?<!已)(?<!已经)(?<!刚)(?<!刚刚)(?<!已完成)"
+            + "(?:归还|交回)(?!(?:设备|光猫|路由器)?(?:了|完|过)|凭证)";
+    private static final String RECOVERY_POINT = "恢复点(?:目标)?|\\bRPO\\b";
+    private static final String DATA_LOSS = "(?:丢失|损失|丢)";
+    private static final String DATA_LOSS_TIME_QUESTION = TIME_QUESTION + "|(?:几|多少)(?:秒|分钟)|多少时间";
+    private static final String RESCHEDULING = "改期|改约|变更预约";
+    private static final String RESCHEDULING_FEE = "(?:" + RESCHEDULING + ")(?:服务|手续)?费(?:用)?";
     private static final List<Condition> CONDITIONS = List.of(
+            fact(inSameSentence(RENEWAL, near(RENEWAL_OFFER, OFFER_REUSE)),
+                    inSameSentence(RENEWAL, near(RENEWAL_OFFER, OFFER_REUSE_DECISION
+                            + "|(?:按|以)(?:续费时价格|当期价|原价)"))),
+            fact(inSameSentence(DEPOSIT, near(RETURN_MONEY + "|退款", TIME_QUESTION)),
+                    durationOfRefundEvent(DEPOSIT_REFUND)
+                            + "|(?:" + DEPOSIT + ")[^。;?!，,\\r\\n]{0,14}(?:" + durationOfRefundEvent(RETURN_MONEY) + ")"
+                            + "|(?:" + DEPOSIT + ")(?:不予|不可|不会|不)(?:退还|退回|返还)"),
+            fact(DATA_LOSS + "[^。;?!，,\\r\\n]{0,5}(?:" + DATA_LOSS_TIME_QUESTION + ")[^。;?!，,\\r\\n]{0,7}数据"
+                            + "|" + near("数据" + DATA_LOSS + "|" + RECOVERY_POINT,
+                            DATA_LOSS_TIME_QUESTION + "|上限|多少|多长|是什么"),
+                    "(?:" + RECOVERY_POINT + ")\\s*\\)?\\s*(?:上限为?|不超过|最多|为|是|[:=≤])?\\s*" + DURATION
+                            + "|(?:最多|至多|不超过)\\s*(?:会|可能)?\\s*" + DATA_LOSS + "\\s*" + DURATION + "\\s*的?数据"
+                            + "|数据" + DATA_LOSS + "(?:时长|上限)(?:为|不超过)?\\s*" + DURATION
+                            + "|(?:零|无)数据丢失|不会" + DATA_LOSS + "(?:任何)?数据"),
+            fact(near(RESCHEDULING_FEE, DETAIL_QUESTION + "|会收|收不收|要收|免收")
+                            + "|(?:" + RESCHEDULING + ")[^。;?!，,\\r\\n]{0,12}"
+                            + "(?:(?:是否|会不会|会|需要|要不要)(?:额外)?(?:收费|收钱|收取费用|付费)|(?:收费|收钱|免费|付费)(?:吗|么))",
+                    "(?:" + RESCHEDULING_FEE + ")\\s*(?:为|是|[:=])?\\s*" + AMOUNT
+                            + "|(?:" + RESCHEDULING + ")[^。;?!，,\\r\\n]{0,12}"
+                            + "(?:不收费|免费|(?:不收取|免收)(?:费用|手续费|服务费)|收取\\s*" + AMOUNT + ")"
+                            + "|(?:免收|不收取|不收)\\s*(?:" + RESCHEDULING_FEE + ")"),
             fact(near(APPLICATION_SUBMISSION, "最晚|最迟|提前|截止|截至"),
                     near(APPLICATION_SUBMISSION, APPLICATION_CUTOFF)),
             fact(near(INVOICE_DOWNLOAD_LINK, "有效期|保留(?:期|时长)|(?:有效|保留|过期|失效).{0,6}(?:" + TIME_QUESTION
@@ -84,7 +121,7 @@ final class PolicyEvidenceCheck {
             namedDetail("纸质发票|纸票|红冲|冲红|红字发票|发票.{0,8}(?:换开|重开|重寄)|(?:换开|重开|重寄).{0,8}发票"),
             namedDetail("备用机|备机|代用机|替用设备"),
             namedDetail("\\b(?:KMS|BGP|ASN)\\b|密钥规格|密钥长度|加密算法|波特率|校验位|串口参数"),
-            namedDetail("来回运费|往返运费|回寄运费|寄回运费|运费|邮费|包邮|运保费"),
+            namedDetail("来回运费|往返运费|回寄运费|寄回运费|运费|邮费|快递费|配送费|包邮|运保费"),
             namedDetail("检测费|检测费用|检测收费|检修费"),
             namedDetail("上门取件|上门取货|取件服务|上门回收"),
             namedDetail("自动备份|定期备份|快照加密|跨区域快照|保留份数|快照容量"),
@@ -124,7 +161,7 @@ final class PolicyEvidenceCheck {
             timing("补发|送达|寄到|收到(?:电子)?发票|开出(?:电子)?发票|开具(?:电子)?发票|出发票|发票发出|寄修返回|寄回|寄出",
                     "补发|送达|寄到|开具(?:电子)?发票|发票发出|寄回|寄出"),
             timing("迁址|搬迁|迁移|新址开通|重新接通", "迁址|搬迁|迁移|新址开通|重新接通"),
-            timing("停用后归还|归还|交回|归还设备", "归还|交回"),
+            timing(PENDING_DEVICE_RETURN, "归还|交回"),
             timing("申报|报损|索赔", "申报|报损|索赔"),
             timing("质保|保修", "质保|保修|换新"),
             timing("退换货|无理由退货", "退换货|无理由退货"),
@@ -198,6 +235,11 @@ final class PolicyEvidenceCheck {
     private static String near(String first, String second) {
         String gap = "[^。;?!\\r\\n]{0,22}";
         return "(?:" + first + ")" + gap + "(?:" + second + ")|(?:" + second + ")" + gap + "(?:" + first + ")";
+    }
+
+    private static String inSameSentence(String topic, String detail) {
+        String sentence = "[^。;?!\\r\\n]*";
+        return "(?:^|[。;?!\\r\\n])(?=" + sentence + "(?:" + topic + "))" + sentence + "(?:" + detail + ")";
     }
 
     record Condition(Pattern request, Pattern evidence) {
