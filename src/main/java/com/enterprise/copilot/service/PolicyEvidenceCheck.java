@@ -22,6 +22,15 @@ final class PolicyEvidenceCheck {
             + "怎么算|如何计算|按.{0,14}(?:来?算|计算|折算|收费|计费)";
     private static final String DETAIL_QUESTION = "是否|能否|能不能|可不可以|可以|有无|有没有|会不会|要不要|"
             + "什么|哪些|多少|还是|怎么|如何|哪(?:个|种)|几个|支持|谁负责|谁承担|由谁";
+    private static final String NAMED_DETAIL_GAP = "[^。;?!，,\\r\\n]{0,22}";
+    private static final String REFUND_POSTING = "到账|入账(?!户)|收到退款";
+    private static final String REFUND_PAYOUT = "打款|款项退回|原路退回|退回原.{0,12}账户";
+    private static final String PAYOUT_TIME_QUESTION =
+            "(?:" + REFUND_PAYOUT + ")(?:最晚|最迟|需要|要)?\\s*(?:" + TIME_QUESTION + ")"
+                    + "|(?:" + TIME_QUESTION + ")[^。;?!，,]{0,10}(?:" + REFUND_PAYOUT + ")";
+    private static final String PRICE_BASIS = "标价|原价|折后价|付款额|(?:实付|实际支付|实际付款)(?:的)?(?:金额|款额|价格)";
+    private static final String PRICE_BASIS_FORMULA = "(?:按|以)[^。;?!，,]{0,12}(?:" + PRICE_BASIS
+            + ")[^。;?!，,]{0,8}(?:计算|折算|折成|核算|为准|作为基数)";
     private static final String TRAFFIC_ACCOUNTING_QUESTION = "计入|算入|纳入|算不算|只算|也算|都算|"
             + "(?:统计|计量|计算)口径|(?:怎么|如何)(?:计|算|统计)";
     private static final String TRAFFIC_ACCOUNTING_EVIDENCE = "计入|算入|纳入|计作|(?:只|仅)(?:统计|计|算)|"
@@ -103,9 +112,11 @@ final class PolicyEvidenceCheck {
             fact(near("重复(?:扣款|入账)|退款|退费|款项", "原路退回.{0,16}(?:还是|或者)|转为(?:服务|账户)余额|"
                             + "退还渠道|(?:退到|退回到)(?:哪|什么)"),
                     "原路退回|折算[^。;]{0,16}账户余额|退回至原(?:付款|支付)账户"),
-            fact(near("到账|入账|打款|收到退款|款项退回|原路退回|退回原.{0,12}账户", TIME_QUESTION)
-                            + "|(?:退款|退费)(?:要|需要)?多久",
-                    near("到账|入账|打款|原路退回|款项退回", DURATION)),
+            fact(near(REFUND_POSTING, TIME_QUESTION) + "|(?:退款|退费)(?:要|需要)?多久\\s*$",
+                    durationOfRefundEvent(REFUND_POSTING)),
+            fact(PAYOUT_TIME_QUESTION, durationOfRefundEvent(REFUND_PAYOUT)),
+            fact(near("余额", PRICE_BASIS_FORMULA + "|(?:折算|计算)(?:基准|基数)|按什么.{0,4}(?:金额|价格)"),
+                    near("余额", PRICE_BASIS_FORMULA)),
             timing("办结|结案|最终处理|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果",
                     "办结|结案|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果"),
             timing("核实|核查|响应|受理|首次回复|首次反馈", "核实|核查|响应|受理|首次回复|首次反馈"),
@@ -160,13 +171,24 @@ final class PolicyEvidenceCheck {
         return fact(near(requestedEvent, TIME_QUESTION), near(statedEvent, DURATION));
     }
 
+    private static String durationOfRefundEvent(String events) {
+        String event = "(?:" + events + ")";
+        // The interval must describe this event, rather than a nearby refund eligibility window.
+        return DURATION + "\\s*(?:之内|以内|内|后)?\\s*(?:预计|可|会|将|能)?\\s*"
+                + "(?:原?(?:银行卡|信用卡|支付账户|付款账户))?\\s*(?:完成)?\\s*" + event
+                + "|" + event + "(?:时限|时效|时间|周期)(?:约为|为|是|约)?\\s*" + DURATION;
+    }
+
     private static Condition trafficAccounting(String scope) {
         // A numeric data allowance by itself says nothing about the traffic included in it.
         return fact(near(scope, TRAFFIC_ACCOUNTING_QUESTION), near(scope, TRAFFIC_ACCOUNTING_EVIDENCE));
     }
 
     private static Condition namedDetail(String terms) {
-        return fact(near(terms, DETAIL_QUESTION) + "|(?:" + terms + ")\\s*$", terms);
+        String modalQuestion = "(?:能|可|需要|要)" + NAMED_DETAIL_GAP + "(?:" + terms + ")"
+                + NAMED_DETAIL_GAP + "(?:吗|么)\\s*$";
+        return fact(near(terms, DETAIL_QUESTION + "|可否") + "|" + modalQuestion + "|(?:" + terms + ")\\s*$",
+                terms);
     }
 
     private static Condition fact(String request, String evidence) {

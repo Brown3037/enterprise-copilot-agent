@@ -1,0 +1,196 @@
+[
+  {
+    "id": "BL01",
+    "category": "answerable",
+    "question": "年付云服务器今天是开通后的第 5 天，订单已显示 SHIPPED，目前累计用了 8GB 流量。我现在能申请全额退款吗？售后要核验什么？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND"
+    ],
+    "rationale": "订单已经开通，第 5 天在 5 天期限内，8GB 低于 10GB。全额退款需要人工核验开通时间和流量。"
+  },
+  {
+    "id": "BL02",
+    "category": "near_no_answer",
+    "question": "关掉自动续订之后，我准备在软件订阅到期前自己续费。第一年下单时的七折还会自动用到这次手动续费上吗？",
+    "expectedClauseIds": [],
+    "rationale": "关闭自动续订条款允许到期前手动续费，但没有规定首年优惠能否沿用。"
+  },
+  {
+    "id": "BL03",
+    "category": "answerable",
+    "question": "套件签收第 6 天，外包装完整，设备也没有激活绑定。现在能无理由退掉整套吗？订单附送的实物收纳包要不要一起寄回？",
+    "expectedClauseIds": [
+      "HARDWARE-RETURN",
+      "HARDWARE-GIFT-RETURN"
+    ],
+    "rationale": "签收期限、外包装和激活条件对应无理由退货条款。符合退货条件时，随订单领取的实物赠品随整套硬件寄回。"
+  },
+  {
+    "id": "BL04",
+    "category": "near_no_answer",
+    "question": "专线今天已经停用，我照交接清单还了租借的光猫和电源，也拿到了交回凭证。装机时付的设备押金几天能退回？",
+    "expectedClauseIds": [],
+    "rationale": "专线设备归还条款规定清单、附件和凭证要求，没有规定设备押金的退款期限。"
+  },
+  {
+    "id": "BL05",
+    "category": "unrelated_no_answer",
+    "question": "我们采购的办公椅到货后发现颜色选错了，有一把已经拆箱试坐过，还能在多少天内申请换颜色？",
+    "expectedClauseIds": [],
+    "rationale": "政策覆盖云与软件订阅、智能硬件和企业专线，未涉及办公家具的换色条件。"
+  },
+  {
+    "id": "BL06",
+    "category": "answerable",
+    "question": "企业专线施工完毕，订单现在是 COMPLETED。线上还能自助申请退款吗？如果想让客户经理介入，能走哪类工单，多久会核实？",
+    "expectedClauseIds": [
+      "DEDICATED-COMPLETED"
+    ],
+    "rationale": "企业专线完工并进入 COMPLETED 后不支持线上自助退款，可提交投诉或人工评估工单，客户经理在 24 小时内线下核实处理。"
+  },
+  {
+    "id": "BL07",
+    "category": "near_no_answer",
+    "question": "新套件第一次用原装电源上电就没法启动，视频和设备序列号已经交给售后。送检期间，能免费借一台备用设备用吗？",
+    "expectedClauseIds": [],
+    "rationale": "首次通电故障条款说明检查、取证和检测安排，未规定送检期间的备用设备政策。"
+  },
+  {
+    "id": "BL08",
+    "category": "answerable",
+    "question": "软件订阅已经生效，我有两个问题。关掉自动续订以后，下期还会自动扣款吗？如果再申请降配，本期的权益和新规格各到什么时候切换？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-AUTORENEW",
+      "CLOUD-SUBSCRIPTION-DOWNGRADE"
+    ],
+    "rationale": "关闭自动续订决定下期是否自动扣款。降配条款规定本期权益保留至到期，新规格和价格从下期生效。"
+  },
+  {
+    "id": "BL09",
+    "category": "answerable",
+    "question": "新买的开发套件刚开箱，按照包装清单看应该有一个标准电源适配器，箱里却没有。我应该先记下什么，售后会核对哪些信息后补发？",
+    "expectedClauseIds": [
+      "HARDWARE-MISSING-PARTS"
+    ],
+    "rationale": "标准配件缺少时应对照包装清单记录缺项，售后核对订单型号和装箱清单后安排补发。"
+  },
+  {
+    "id": "BL10",
+    "category": "near_no_answer",
+    "question": "云服务器的快照已经超过保留期。如果技术支持还能找到其他备份，用那个备份恢复最多会丢多少小时的数据？",
+    "expectedClauseIds": [],
+    "rationale": "过期快照只能转由技术支持确认可用备份，政策未规定其他备份的恢复点或可能丢失的数据时长。"
+  },
+  {
+    "id": "BL11",
+    "category": "answerable",
+    "question": "办公室不会搬，现在想在这个地址把企业专线的签约带宽调低。客户经理会先查什么，最后和我们确认哪些变化？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ],
+    "rationale": "原址调整签约带宽需先核对现有接入资源和合同变更条件，再确认新速率、资费及生效时间。"
+  },
+  {
+    "id": "BL12",
+    "category": "near_no_answer",
+    "question": "设备签收第 4 天，外包装完好，设备还没有激活绑定。我想补差价换成另一款配置更高的型号，七天换货政策允许这样换吗？",
+    "expectedClauseIds": [],
+    "rationale": "七天无理由条款覆盖满足条件的换货，但未规定跨型号升级或补差价换货。"
+  },
+  {
+    "id": "BL13",
+    "category": "answerable",
+    "question": "公司对账发现同一笔云服务续费订单显示了两笔扣款。联系客户服务时要给哪些编号，售后接下来会核实什么？",
+    "expectedClauseIds": [
+      "CLOUD-RENEWAL-DUPLICATE-CHARGE"
+    ],
+    "rationale": "同一续费订单显示两笔扣款时，应提供续费订单号和两笔支付交易流水号。客服会核对是否重复入账后通知结果。"
+  },
+  {
+    "id": "BL14",
+    "category": "unrelated_no_answer",
+    "question": "出差订的高铁票还有 20 分钟发车，现在点退票会扣多少手续费？",
+    "expectedClauseIds": [],
+    "rationale": "差旅铁路客票不属于售后政策中的产品或服务。"
+  },
+  {
+    "id": "BL15",
+    "category": "near_no_answer",
+    "question": "企业专线的施工原定明天上门，施工人员还没进场，我手里有预约单号。现在改期一次会收改期费吗？",
+    "expectedClauseIds": [],
+    "rationale": "施工前改期条款说明凭预约单号申请以及时间如何确认，未规定改期收费。"
+  },
+  {
+    "id": "BL16",
+    "category": "answerable",
+    "question": "开发套件已经过保了，设备坏了还可以申请付费维修吗？维修中心会在什么时候报价，又要等到什么时候才开始修？",
+    "expectedClauseIds": [
+      "HARDWARE-OUT-OF-WARRANTY"
+    ],
+    "rationale": "过保可申请付费维修。维修中心接收并检测设备后提供报价，客户确认报价后安排维修。"
+  },
+  {
+    "id": "BL17",
+    "category": "near_no_answer",
+    "question": "云服务续费的第二笔扣款已经被客服确认为重复入账，那笔钱是公司卡支付的。确认后几个工作日能退回那张卡？",
+    "expectedClauseIds": [],
+    "rationale": "重复扣款条款仅规定核对是否重复入账并通知结果，未规定重复扣款的退款去向或到账时效。"
+  },
+  {
+    "id": "BL18",
+    "category": "answerable",
+    "question": "办公室的企业专线从今天上午开始完全连不上，我在接入设备旁准备报修。哪些资料得一起报给运维，他们会用这些信息排查哪里？",
+    "expectedClauseIds": [
+      "DEDICATED-OUTAGE-REPORT"
+    ],
+    "rationale": "企业专线断网报修需要线路编号、故障开始时间和接入设备指示灯状态，用于排查设备及线路链路。"
+  },
+  {
+    "id": "BL19",
+    "category": "unrelated_no_answer",
+    "question": "同事报名的企业培训课已经开课，但他第一天没能到场，已交费的名额可以改到下一期吗？",
+    "expectedClauseIds": [],
+    "rationale": "企业培训报名的名额延期未纳入此政策。"
+  },
+  {
+    "id": "BL20",
+    "category": "near_no_answer",
+    "question": "新套件开箱少了一个标准适配器，售后已经确认装箱清单里有它。把适配器单独补发给我的快递费由谁承担？",
+    "expectedClauseIds": [],
+    "rationale": "缺少标准配件条款规定核对后安排补发，未规定补发运费由谁承担。"
+  },
+  {
+    "id": "BL21",
+    "category": "answerable",
+    "question": "我打算恢复云服务器的数据盘。候选快照还在保留期内，控制台也显示可用。能用它恢复吗，动手前还需要核对什么？",
+    "expectedClauseIds": [
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ],
+    "rationale": "恢复磁盘前需核对快照编号和保留状态，仍在保留期且状态可用的快照可用于恢复。"
+  },
+  {
+    "id": "BL22",
+    "category": "near_no_answer",
+    "question": "同一个地址的企业专线准备降低签约带宽，接入资源已经核对过了。如果本月已按旧资费预付，降带宽生效后的当月差价是按剩余天数退，还是整月结算？",
+    "expectedClauseIds": [],
+    "rationale": "原址调整带宽条款说明如何确认新速率、资费和生效时间，未规定已预付差价的结算周期。"
+  },
+  {
+    "id": "BL23",
+    "category": "answerable",
+    "question": "快递刚送来的智能硬件，纸箱被压瘪，机身边角也有明显撞痕。为了让售后核实运输损伤，我要拍什么，外包装该怎么处理？",
+    "expectedClauseIds": [
+      "HARDWARE-SHIPPING-DAMAGE"
+    ],
+    "rationale": "发现明显运输损伤时应拍摄包裹、运单和受损部位并保留包装，售后结合签收记录和照片核对。"
+  },
+  {
+    "id": "BL24",
+    "category": "answerable",
+    "question": "给企业专线约了上门施工，施工人员还没进场，但原定那天现场临时不能开放。我拿哪个号码找谁改期，新的上门时间由什么决定？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE"
+    ],
+    "rationale": "施工前改期凭施工预约单号联系客户经理。新时间由施工排期和客户现场可进入时间共同确认。"
+  }
+]

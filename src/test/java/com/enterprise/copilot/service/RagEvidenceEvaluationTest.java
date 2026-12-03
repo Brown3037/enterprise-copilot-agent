@@ -5,6 +5,7 @@ import com.enterprise.copilot.mapper.BizOrderMapper;
 import com.enterprise.copilot.service.KnowledgeBaseService.PolicyHit;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -31,12 +32,28 @@ class RagEvidenceEvaluationTest {
 
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-            "development, rag-evidence-development-cases.json, rag-evidence-development-eval.json, 36, 18",
-            "validation, rag-evidence-validation-cases.json, rag-evidence-validation-eval.json, 30, 15",
-            "holdout, rag-evidence-final-cases.json, rag-evidence-eval.json, 24, 12"
+            "development, rag-evidence-development-cases.json, rag-evidence-development-eval.json, 36, 18, 15, 15",
+            "validation, rag-evidence-validation-cases.json, rag-evidence-validation-eval.json, 30, 15, 15, 15",
+            "holdout, rag-evidence-final-cases.json, rag-evidence-eval.json, 24, 12, 11, 12"
     })
     void comparesHybridRetrievalBeforeAndAfterTheEvidenceGate(String suite, String input, String output,
-                                                              int size, int answerable) throws IOException {
+                                                              int size, int answerable,
+                                                              int minimumHitAt1, int minimumHitAt2) throws IOException {
+        var report = evaluateSuite(suite, input, output, size, answerable);
+        var falseReturns = report.results().stream()
+                .filter(row -> row.question().expectedClauseIds().isEmpty() && !row.afterGate().isEmpty())
+                .map(row -> row.question().id()).toList();
+        assertThat(falseReturns).as("False returns in %s", suite).isEmpty();
+        assertThat(report.overall().afterGate().hitAt1()).as("%s Hit@1", suite).isGreaterThanOrEqualTo(minimumHitAt1);
+        assertThat(report.overall().afterGate().hitAt2()).as("%s Hit@2", suite).isGreaterThanOrEqualTo(minimumHitAt2);
+    }
+
+    @Test
+    void reportsBlindDataset() throws IOException {
+        evaluateSuite("blind", "rag-evidence-blind-cases.json", "rag-evidence-blind-eval.json", 24, 12);
+    }
+
+    private Report evaluateSuite(String suite, String input, String output, int size, int answerable) throws IOException {
         var config = new RagConfig();
         var embedding = config.knowledgeEmbedding("", "", "", "");
         var corpus = new PolicyCorpus(new ClassPathResource("docs/after_sales_policy.md"), cacheDirectory,
@@ -62,6 +79,7 @@ class RagEvidenceEvaluationTest {
         json.writerWithDefaultPrettyPrinter().writeValue(reportFile.toFile(), report);
         System.out.printf("RAG evidence %s: before=%s; after=%s; declined by gate=%d%n",
                 suite, overall.beforeGate(), overall.afterGate(), overall.declinedByGate());
+        return report;
     }
 
     private static Result evaluate(KnowledgeBaseService knowledge, Question question) {
@@ -111,6 +129,7 @@ class RagEvidenceEvaluationTest {
         int answerable = 0;
         int hitAt1 = 0;
         int hitAt2 = 0;
+        int completeAt2 = 0;
         int noAnswerFalseReturns = 0;
         for (Result result : results) {
             var expected = result.question().expectedClauseIds();
@@ -121,9 +140,10 @@ class RagEvidenceEvaluationTest {
                 answerable++;
                 hitAt1 += !matches.isEmpty() && expected.contains(matches.getFirst().clauseId()) ? 1 : 0;
                 hitAt2 += matches.stream().anyMatch(hit -> expected.contains(hit.clauseId())) ? 1 : 0;
+                completeAt2 += matches.stream().map(Match::clauseId).toList().containsAll(expected) ? 1 : 0;
             }
         }
-        return new Metrics(answerable, results.size() - answerable, hitAt1, hitAt2, noAnswerFalseReturns);
+        return new Metrics(answerable, results.size() - answerable, hitAt1, hitAt2, completeAt2, noAnswerFalseReturns);
     }
 
     record Question(String id, String category, String question, List<String> expectedClauseIds, String rationale) {}
@@ -132,7 +152,7 @@ class RagEvidenceEvaluationTest {
 
     record Result(Question question, List<Match> beforeGate, List<Match> afterGate, boolean declinedByGate) {}
 
-    record Metrics(int answerable, int noAnswer, int hitAt1, int hitAt2, int noAnswerFalseReturns) {}
+    record Metrics(int answerable, int noAnswer, int hitAt1, int hitAt2, int completeAt2, int noAnswerFalseReturns) {}
 
     record Comparison(Metrics beforeGate, Metrics afterGate, long declinedByGate) {}
 
