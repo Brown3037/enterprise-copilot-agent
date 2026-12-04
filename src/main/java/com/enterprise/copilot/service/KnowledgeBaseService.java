@@ -17,11 +17,13 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -40,6 +42,7 @@ public class KnowledgeBaseService {
     private static final Pattern ORDER_NUMBER = Pattern.compile("\\bORD-[A-Z0-9][A-Z0-9-]{0,27}\\b",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern QUANTITY = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(天|日|年|小时|GB|%)");
+    private static final Pattern QUERY_PARTS = Pattern.compile("[,，。.!?！？;；:：\\n\\r]+");
     private static final Pattern HARDWARE_ORDER_DETAILS = Pattern.compile("签收|外包装|物流|装箱|激活绑定");
     private static final Pattern RENEWAL_BILLING_DETAILS = Pattern.compile("对账|账单|扣款|入账|(?:支付|交易)流水");
     private static final String RESCHEDULING =
@@ -75,7 +78,7 @@ public class KnowledgeBaseService {
                     "主商品|主设备|主件|整套|随订单|随单|订单赠品"));
     private static final List<PolicyTopic> SUPPLEMENTAL_TOPIC_ALIASES = List.of(
             new PolicyTopic(ProductFamily.HARDWARE, "首次|第一次|初次|首启", "通电|上电|开机|启动",
-                    "(?:无法|不能)(?:启动|开机)|(?:通电|上电|开机|启动)(?:后)?(?:没反应|无反应|无响应|失败)|不开机|开不了机"),
+                    "(?:无法|不能)(?:启动|开机)|(?:通电|上电|开机|启动)(?:后)?(?:(?:没(?:有)?|无)(?:反应|响应)|失败)|不开机|开不了机"),
             new PolicyTopic(ProductFamily.CLOUD, "自动(?:续订|续费|扣款)",
                     "关(?:闭|掉)|取消|停止|停用|不(?:再|想)?自动|手动续(?:订|费)"),
             new PolicyTopic(ProductFamily.CLOUD, "迁移", "预约|任务编号|时间窗口", RESCHEDULING),
@@ -85,6 +88,27 @@ public class KnowledgeBaseService {
                     "已开通|在用|新(?:的)?(?:地址|址|办公(?:室|点)|园区)|线路编号|(?:另一|新)(?:栋|处|个)(?:楼|园区|办公室)"),
             new PolicyTopic(ProductFamily.DEDICATED, "测速|网速|实测(?:速率|速度)|实际(?:速率|速度|带宽)|签约(?:带宽|速率|值)|跑不满",
                     "复核|核验|有线|直连|测试时间|测速结果|测试环境"));
+    private static final List<PolicyTopic> DISTINCT_NEED_ALIASES = List.of(
+            new PolicyTopic(ProductFamily.CLOUD,
+                    "(?:尚?未|还没|没有)(?:开通|发货|分(?:配|到|得)(?:实例|资源))|待(?:开通|发货)|PENDING_SHIP",
+                    "退款|退费|退(?:回|到)|取消(?:订单|采购)?|REFUND"),
+            new PolicyTopic(ProductFamily.CLOUD, "发票|开票|收票",
+                    "申请|开具|开(?:企业|电子)抬头|抬头|纳税人识别号|税号|邮箱"),
+            new PolicyTopic(ProductFamily.HARDWARE, "序列号|机身编号|设备编号",
+                    "包装|外箱|标签", "不一致|不符|不一样|不同|对不上|有出入"),
+            new PolicyTopic(ProductFamily.HARDWARE, "签收|收货|到货",
+                    "退货|退换|退掉|换货|(?:想|要|准备|可以)退",
+                    "未激活|没激活|外包装|包装完好|原封|未拆封"),
+            new PolicyTopic(ProductFamily.HARDWARE, "过保|超过(?:了)?(?:保修|质保)|保修期满|质保期满",
+                    "维修|检修|送修|报价|检测"),
+            new PolicyTopic(ProductFamily.HARDWARE, "开箱|拆(?:[一了])?箱|包装清单|装箱|随箱|[盒箱][里内]",
+                    "配件|适配器|电源线|附件|缺线",
+                    "缺少|缺件|缺线|缺失|遗漏|没有|没装|漏装|漏掉|补[发寄]|少了|缺了"),
+            new PolicyTopic(ProductFamily.HARDWARE, "运输|到货|签收|外(?:包装|箱)",
+                    "挤压|压坏|受潮|损伤|擦伤|擦痕|破损"),
+            new PolicyTopic(ProductFamily.DEDICATED, "归还|交回|交还|退还|返还",
+                    "租借|租用|租赁|运营方|光猫|路由器|交回凭证",
+                    "停用|终止|销户|交接清单|归还(?:设备|凭证)"));
 
     private final PolicyCorpus corpus;
     private final BizOrderMapper orders;
@@ -212,8 +236,15 @@ public class KnowledgeBaseService {
                 }
             }
         }
+        List<PolicyHit> hits = retrieveRankedPolicies(query, queryFeatures, snapshot.documents(), scopedFamilies,
+                families, similarity);
+        return coverDistinctNeeds(query, queryFeatures, snapshot.documents(), scopedFamilies, similarity, hits);
+    }
 
-        List<PolicyHit> firstPass = topPolicies(snapshot.documents().stream()
+    private static List<PolicyHit> retrieveRankedPolicies(String query, Features queryFeatures, List<Document> documents,
+                                                        Set<ProductFamily> scopedFamilies, Set<ProductFamily> families,
+                                                        Map<String, Double> similarity) {
+        List<PolicyHit> firstPass = topPolicies(documents.stream()
                 .filter(doc -> families.isEmpty() || families.contains(product(doc)))
                 .map(doc -> new RankedPolicy(doc, combinedScore(queryFeatures, families, doc,
                         similarity.getOrDefault(doc.getId(), 0.0)))), RESULT_LIMIT);
@@ -222,8 +253,10 @@ public class KnowledgeBaseService {
         }
 
         List<PolicyTopic> topics = matchedTopics(TOPIC_ALIASES.stream(), query, scopedFamilies);
+        ToDoubleFunction<Document> topicRanking = doc -> topicScore(queryFeatures, doc,
+                similarity.getOrDefault(doc.getId(), 0.0));
         List<PolicyHit> hits = firstPass.isEmpty()
-                ? topicCandidates(snapshot.documents(), topics, List.of(), queryFeatures, similarity)
+                ? topicCandidates(documents, topics, List.of(), topicRanking, RESULT_LIMIT)
                 : firstPass;
         if (hits.size() == RESULT_LIMIT) {
             return hits;
@@ -242,8 +275,55 @@ public class KnowledgeBaseService {
         if (!hits.isEmpty() && uncovered.size() == requested.size()) {
             return hits;
         }
-        List<PolicyHit> supplemental = topicCandidates(snapshot.documents(), uncovered, hits, queryFeatures, similarity);
+        List<PolicyHit> supplemental = topicCandidates(documents, uncovered, hits, topicRanking, RESULT_LIMIT - hits.size());
         return Stream.concat(hits.stream(), supplemental.stream()).toList();
+    }
+
+    private static List<PolicyHit> coverDistinctNeeds(String query, Features features, List<Document> documents,
+                                                      Set<ProductFamily> scope, Map<String, Double> similarity,
+                                                      List<PolicyHit> hits) {
+        List<PolicyTopic> topics = matchedTopics(Stream.of(TOPIC_ALIASES, SUPPLEMENTAL_TOPIC_ALIASES, DISTINCT_NEED_ALIASES)
+                .flatMap(List::stream), query, scope);
+        if (topics.size() < 2) {
+            return hits;
+        }
+
+        // A compact topic span can retain useful overlap that is diluted by the full compound question.
+        Map<PolicyTopic, List<Features>> topicSpans = new HashMap<>();
+        List<String> parts = QUERY_PARTS.splitAsStream(query).filter(part -> !part.isBlank()).toList();
+        for (PolicyTopic topic : topics) {
+            topicSpans.put(topic, parts.stream().filter(topic::matches).map(Features::from).toList());
+        }
+        List<PolicyHit> alternatives = topicCandidates(documents, topics, hits, doc -> {
+            double cosine = similarity.getOrDefault(doc.getId(), 0.0);
+            return topicSpans.entrySet().stream()
+                    .filter(entry -> matchesTopic(doc.getMetadata(), doc.getText(), entry.getKey()))
+                    .flatMap(entry -> entry.getValue().stream())
+                    .mapToDouble(span -> topicScore(span, doc, cosine))
+                    .reduce(topicScore(features, doc, cosine), Math::max);
+        }, documents.size());
+
+        // Keep the original ranking whenever it already covers two different requests.
+        Map<String, PolicyHit> ranked = new LinkedHashMap<>();
+        Stream.concat(hits.stream(), alternatives.stream())
+                .forEach(hit -> ranked.putIfAbsent(hit.metadata().get("clause").toString(), hit));
+        Map<PolicyHit, Set<PolicyTopic>> coverage = new LinkedHashMap<>();
+        for (PolicyHit hit : ranked.values()) {
+            Set<PolicyTopic> covered = topics.stream()
+                    .filter(topic -> matchesTopic(hit.metadata(), hit.content(), topic)).collect(Collectors.toSet());
+            if (!covered.isEmpty()) {
+                coverage.put(hit, covered);
+            }
+        }
+        for (var first : coverage.entrySet()) {
+            for (var second : coverage.entrySet()) {
+                if (!first.getKey().equals(second.getKey())
+                        && (first.getValue().size() > 1 || !first.getValue().containsAll(second.getValue()))) {
+                    return List.of(first.getKey(), second.getKey());
+                }
+            }
+        }
+        return hits;
     }
 
     private static List<PolicyTopic> matchedTopics(Stream<PolicyTopic> topics, String query, Set<ProductFamily> scope) {
@@ -252,8 +332,7 @@ public class KnowledgeBaseService {
     }
 
     private static List<PolicyHit> topicCandidates(List<Document> documents, List<PolicyTopic> topics,
-                                                    List<PolicyHit> existing, Features query,
-                                                    Map<String, Double> similarity) {
+                                                    List<PolicyHit> existing, ToDoubleFunction<Document> score, int limit) {
         if (topics.isEmpty()) {
             return List.of();
         }
@@ -261,8 +340,11 @@ public class KnowledgeBaseService {
                 .filter(doc -> existing.stream().noneMatch(hit -> hit.metadata().get("clause")
                         .equals(doc.getMetadata().get("clause"))))
                 .filter(doc -> topics.stream().anyMatch(topic -> matchesTopic(doc.getMetadata(), doc.getText(), topic)))
-                .map(doc -> new RankedPolicy(doc, combinedScore(query, Set.of(product(doc)), doc,
-                        similarity.getOrDefault(doc.getId(), 0.0)) + SHARED_TOPIC_BONUS)), RESULT_LIMIT - existing.size());
+                .map(doc -> new RankedPolicy(doc, score.applyAsDouble(doc))), limit);
+    }
+
+    private static double topicScore(Features query, Document doc, double cosine) {
+        return combinedScore(query, Set.of(product(doc)), doc, cosine) + SHARED_TOPIC_BONUS;
     }
 
     private static boolean matchesTopic(Map<String, Object> metadata, String text, PolicyTopic topic) {
@@ -315,7 +397,8 @@ public class KnowledgeBaseService {
                 || POLICY_TOPICS.stream().anyMatch(text::contains)
                 || isCloudRenewalBillingQuery(text)
                 || Stream.concat(TOPIC_ALIASES.stream(), SUPPLEMENTAL_TOPIC_ALIASES.stream())
-                        .anyMatch(topic -> topic.matches(text));
+                        .anyMatch(topic -> topic.matches(text))
+                || DISTINCT_NEED_ALIASES.stream().filter(topic -> topic.matches(text)).limit(RESULT_LIMIT).count() == RESULT_LIMIT;
     }
 
     private static Set<ProductFamily> inferQueryFamilies(String query) {

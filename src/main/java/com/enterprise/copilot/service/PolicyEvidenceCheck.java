@@ -4,6 +4,7 @@ import com.enterprise.copilot.service.KnowledgeBaseService.PolicyHit;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
@@ -163,6 +164,7 @@ final class PolicyEvidenceCheck {
     private static final String STATED_ACTION_DEADLINE = "\\s*(?:之内|以内|内)[^。;?!，,]{0,9}"
             + "(?:核实|核查|排查|处理|反馈|响应|审核|补发|到账|打款|退回|上门|修复|送达)";
     private static final String DEADLINE_OWNER = "客户经理|技术支持|客服|运维人员|售后|维修中心|服务人员|财务人员";
+    private static final Condition SHIPPING_ADDRESS = namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址");
     private static final List<Condition> CONDITIONS = List.of(
             fact(inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET),
                     inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET)),
@@ -238,7 +240,7 @@ final class PolicyEvidenceCheck {
             namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修"),
             namedDetail("(?<!划)(?:转给|转让|转赠)|共享额度|跨账号"),
             namedDetail("补发整机|整机补发|新标签|重新贴标|补寄标签|更换标签"),
-            namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址"),
+            SHIPPING_ADDRESS,
             fact(PHONE_NUMBER_QUESTION, near(PHONE_CONTACT, "\\d{3,4}(?:[ -]?\\d){4,11}", NAMED_DETAIL_GAP)),
             fact(PHONE_HOURS_QUESTION, near(PHONE_CONTACT, "全天|24\\s*小时|" + CLOCK_TIME
                     + "\\s*(?:至|到|[-~—])\\s*" + CLOCK_TIME + "|(?:仅|只在)(?:工作日|工作时间)(?:接听|有人)",
@@ -309,9 +311,11 @@ final class PolicyEvidenceCheck {
 
     private static List<Condition> conditionsForPart(String part, String precedingPart) {
         var conditions = new ArrayList<>(PolicyConditionCoverage.requested(part, precedingPart));
-        CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).forEach(conditions::add);
+        boolean invoiceContactAlternative = PolicyConditionCoverage.invoiceContactAlternative(part, precedingPart);
+        CONDITIONS.stream().filter(condition -> condition != SHIPPING_ADDRESS || !invoiceContactAlternative)
+                .filter(condition -> condition.request().matcher(part).find()).forEach(conditions::add);
         if (!ASKS_WHAT_DURATION_MEANS.matcher(part).find()) {
-            return conditions;
+            return conditions.isEmpty() ? PolicyQuestionCoverage.requested(part) : conditions;
         }
         var reference = REFERENCED_DURATION.matcher(part);
         String duration = reference.find()
@@ -343,7 +347,7 @@ final class PolicyEvidenceCheck {
         var evidence = candidates.stream().map(PolicyHit::content).map(KnowledgeBaseService::normalize).toList();
         // Each question part needs one coherent policy excerpt. Facts in separate parts can use different excerpts.
         boolean supported = requirements.stream().allMatch(part -> evidence.stream()
-                .anyMatch(text -> part.stream().allMatch(condition -> condition.evidence().matcher(text).find())));
+                .anyMatch(text -> part.stream().allMatch(condition -> condition.evidence().test(text))));
         return supported ? candidates : List.of();
     }
 
@@ -392,6 +396,9 @@ final class PolicyEvidenceCheck {
         return "(?:^|[" + separators + "])(?=" + part + "(?:" + topic + "))" + part + "(?:" + detail + ")";
     }
 
-    record Condition(Pattern request, Pattern evidence) {
+    record Condition(Pattern request, Predicate<String> evidence) {
+        Condition(Pattern request, Pattern evidence) {
+            this(request, text -> evidence.matcher(text).find());
+        }
     }
 }
