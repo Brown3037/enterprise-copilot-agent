@@ -165,6 +165,7 @@ final class PolicyEvidenceCheck {
             + "(?:核实|核查|排查|处理|反馈|响应|审核|补发|到账|打款|退回|上门|修复|送达)";
     private static final String DEADLINE_OWNER = "客户经理|技术支持|客服|运维人员|售后|维修中心|服务人员|财务人员";
     private static final Condition SHIPPING_ADDRESS = namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址");
+    private static final Condition WITHDRAWAL_DETAIL = namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修");
     private static final List<Condition> CONDITIONS = List.of(
             fact(inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET),
                     inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET)),
@@ -237,7 +238,7 @@ final class PolicyEvidenceCheck {
             namedDetail("线上入口|自助入口|在线入口|提交入口|工单入口"),
             namedDetail("公章|盖章|申请书|签字|营业执照|身份证|合同原件"),
             namedDetail("更换收货地址|变更收货地址|不同的收货地址|改寄|改配送地址"),
-            namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修"),
+            WITHDRAWAL_DETAIL,
             namedDetail("(?<!划)(?:转给|转让|转赠)|共享额度|跨账号"),
             namedDetail("补发整机|整机补发|新标签|重新贴标|补寄标签|更换标签"),
             SHIPPING_ADDRESS,
@@ -312,7 +313,9 @@ final class PolicyEvidenceCheck {
     private static List<Condition> conditionsForPart(String part, String precedingPart) {
         var conditions = new ArrayList<>(PolicyConditionCoverage.requested(part, precedingPart));
         boolean invoiceContactAlternative = PolicyConditionCoverage.invoiceContactAlternative(part, precedingPart);
+        boolean refundTicketWithdrawal = PolicyConditionCoverage.asksRefundTicketWithdrawal(part);
         CONDITIONS.stream().filter(condition -> condition != SHIPPING_ADDRESS || !invoiceContactAlternative)
+                .filter(condition -> condition != WITHDRAWAL_DETAIL || !refundTicketWithdrawal)
                 .filter(condition -> condition.request().matcher(part).find()).forEach(conditions::add);
         if (!ASKS_WHAT_DURATION_MEANS.matcher(part).find()) {
             return conditions.isEmpty() ? PolicyQuestionCoverage.requested(part) : conditions;

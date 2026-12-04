@@ -16,6 +16,7 @@ final class PolicyConditionCoverage {
     private static final Pattern QUESTION = Pattern.compile(
             "吗\\s*$|么\\s*$|是否|能否|可否|有没有|有无|能不能|可不可以|允不允许|会不会|还是|要不要"
                     + "|多久|多长时间|什么时候|什么(?:规定|条件|要求)|哪些(?:规定|条件|要求)|如何|怎么"
+                    + "|(?:多少|几)(?:个)?(?:工作日|自然日|天|日|周|月|年|小时)"
                     + "|(?:填写?|写|提交|提供)(?:什么|哪些)|哪个(?:字段|号码)");
     private static final String RENEWAL = "续费|续订|续约";
     private static final String TRAFFIC = "流量|用量";
@@ -51,6 +52,10 @@ final class PolicyConditionCoverage {
             + "|(?:" + GIFT + ")(?:已|若|如|已经)?(?:拆封|开封|拆过|开过)[^。;?!，,\\r\\n]{0,10}"
             + "(?:不影响|可(?:以)?|不得|会导致|不支持)(?:整套)?退货";
     private static final String WITHDRAW = "撤回|撤销|撤掉|撤单|撤去|撤下|取消";
+    private static final String REFUND_TICKET = "(?:退款|退费)(?:工单|申请|单)";
+    private static final String TICKET_DETERMINER = "(?:(?:这|那|该|此)(?:张|笔|个)?|已(?:经)?(?:提交|登记|受理|发起)的?){0,2}";
+    private static final String REVIEW_STAGE = "(?:(?:尚未|还没|没有|没|未经|未)(?:审核|处理|受理)(?:完|通过)?"
+            + "(?:前|时)?|(?:审核|受理|处理)(?:前|期间|中))?";
     private static final String SIGNER = "本人亲签|亲自签(?:字|署|名)?|本人签(?:字|署|名)?|代签|代为签署|签署人|签字人";
     private static final String MIGRATION_RESOURCE = "(?:预留|机房|目标(?:机房)?)(?:的)?(?:这批|那批|已预留的)?资源"
             + "|资源预留|资源名额|预留名额";
@@ -72,6 +77,37 @@ final class PolicyConditionCoverage {
             localPair("替代|代替|替换|填(?:写)?(?:在|到|入|作|成|进)|作为|当(?:作|成)", CONTACT_FIELD));
     private static final ScopedRequirement INVOICE_CONTACT_SUBSTITUTION = rule(INVOICE, ADDRESS_AS_CONTACT,
             invoiceField("电子邮箱|电子邮件地址|收票邮箱|E-?MAIL"));
+    private static final ScopedRequirement REFUND_TICKET_WITHDRAWAL = refundTicketWithdrawal();
+    private static final String EXCHANGE_AND_REFUND = inSentence("REFUND|退款|退货", "EXCHANGE|换货|换新|换货单");
+    private static final String PARALLEL_APPLICATIONS =
+            "(?:同时|并行|一并)(?:登记|提交|发起|保留|办理|存在)|两(?:种|类)(?:申请|工单)(?:并存|并行)|(?:只|仅)(?:能|可)(?:留|保留|提交|登记)一(?:张|种|份)";
+    private static final String EXTERNAL_PARTY = "分包商|承包商|施工方|外包(?:方|人员)|第三方|外部(?:机构|人员|合作方)";
+    private static final String COMPLAINT_MATERIAL = "投诉附件|附件|原始照片|原始材料|投诉材料|核实材料|投诉记录";
+    private static final String MATERIAL_ACCESS = "(?:查看|访(?:问|阅)|查阅|调阅|下载|接收|调取|获取|分享|转交|提供|开放)";
+    private static final String CUSTOMER_CONSENT = "(?:客户|用户|投诉人)(?:另行)?(?:授权|同意|许可)|经(?:客户|用户|投诉人)(?:授权|同意)";
+    private static final String REFUND_INSTALLMENTS =
+            "(?:分(?:多次|次|多笔|笔|批|期)|拆成(?:两|多)笔)(?:原路)?(?:退款|退回|打回|返还|打款|支付)"
+                    + "|拆(?:分|开)(?:退款|退费|退回|打款)|(?:一次性|一笔)(?:原路)?(?:退款|退回|打回|返还)"
+                    + "|退款(?:必须|只能|仅可)(?:一次性|合为一笔)";
+    private static final String NETWORK_ADAPTER = "网卡|网络适配器|网口|以太网接口";
+    private static final String ADAPTER_SPEC = "规格|最低|至少|千兆|万兆|\\d+(?:\\.\\d+)?\\s*(?:GBE|GBPS|GBASE|MBPS)";
+    private static final String ADAPTER_REQUIREMENT =
+            "千兆|万兆|\\d+(?:\\.\\d+)?\\s*(?:GBE|GBPS|GBASE|MBPS)|不(?:限定|要求)(?:速率|规格)|不限(?:速率|规格)";
+    private static final String DEVICE_LOG = "事件日志|接入设备(?:的)?日志|原始日志|诊断日志|运行日志|故障日志|排障日志|设备日志";
+    private static final String RETENTION = "留存|保留|保存|归档";
+    private static final String RETENTION_REQUIREMENT =
+            "(?:\\d+(?:\\.\\d+)?|[零一二两三四五六七八九十百半]+)\\s*(?:个)?(?:工作日|自然日|天|日|小时|周|月|年)"
+                    + "|无需(?:留存|保留|保存|归档)|不(?:要求|必)(?:留存|保留|保存|归档)|永久(?:留存|保留|保存|归档)";
+    private static final String CONVERSION = "汇率|原币|币种折算|外币换算";
+    private static final String RATE_REFERENCE = "(?:支付|付款|扣款|交易|入账|结算|核对|对账|退款)(?:当天|当日|日|时|时点)"
+            + "|(?:官方|结算银行|付款银行|固定)(?:的)?(?:中间价|牌价|结算汇率|汇率)";
+    private static final String SURVEY = "勘察|勘测|现场查勘";
+    private static final String SURVEY_CHANGE = "换(?:了|到)?(?:新楼层|楼层|楼栋|地址)|改(?:到|至)(?:同楼)?(?:另一层|其他楼层)"
+            + "|(?:新|不同|其他|另一|原)(?:楼层|地址|楼栋|场地)|跨(?:楼层|楼栋)|楼层(?:变化|变更)";
+    private static final String SURVEY_REUSE = "沿用|复用|照用|继续使用|直接使用|重新(?:勘察|勘测|查勘)|再次勘察";
+    private static final String EMAIL = "邮箱|电子邮件|邮件地址|E-?MAIL";
+    private static final String EMAIL_OWNERSHIP =
+            "自有域名|企业域名|公司域名|域名归属|企业自有|本企业|公司自己的|受托方|代理(?:记账|机构|人|方)|第三方|外部(?:机构|人员)|代收";
 
     private static final List<ScopedRequirement> REQUIREMENTS = List.of(
             decision("换新|换货|替换设备|更换(?:全新)?设备",
@@ -111,7 +147,7 @@ final class PolicyConditionCoverage {
                     + localPair("前台|门店|现场|到店|维修(?:点|中心)", "取走|取回|领取|提货|取件|领回")),
             decision("归还|交回|退还|送还|交还", "恢复出厂(?:设置)?|重置(?:配置|设置)|"
                     + localPair("清空|清除|擦除|删除|抹除|还原|初始化", "配置|设置|数据")),
-            objectDecision("退款|退费", "退款(?:工单|申请|单)|退费(?:工单|申请|单)", WITHDRAW),
+            REFUND_TICKET_WITHDRAWAL,
             decision("线下核实|现场核实|核实(?:单|记录)|现场验收", SIGNER),
             objectDecision(MANUAL_RENEWAL,
                     "周期(?:的)?起始|起始(?:日|时间)|生效(?:日|时间)|开始计费|开始(?:提供)?服务",
@@ -143,7 +179,28 @@ final class PolicyConditionCoverage {
             INVOICE_CONTACT_SUBSTITUTION,
             rule(INVOICE, localPair(CONTACT_FIELD, FIELD_QUESTION), invoiceField("电子邮箱|电子邮件地址|收票邮箱|E-?MAIL")),
             rule(INVOICE, localPair(TAX_FIELD, FIELD_QUESTION), invoiceField("纳税人识别号|企业税号|税号")),
-            rule(MANUAL_RENEWAL, CLOCK_CUTOFF, scopedClaim(MANUAL_RENEWAL, CLOCK_CUTOFF)));
+            rule(MANUAL_RENEWAL, CLOCK_CUTOFF, scopedClaim(MANUAL_RENEWAL, CLOCK_CUTOFF)),
+            rule(EXCHANGE_AND_REFUND, PARALLEL_APPLICATIONS,
+                    scopedClaim(EXCHANGE_AND_REFUND, stated(PARALLEL_APPLICATIONS))),
+            rule(inSentence(COMPLAINT, EXTERNAL_PARTY), localPair(MATERIAL_ACCESS, COMPLAINT_MATERIAL),
+                    scopedClaim(COMPLAINT_MATERIAL, statedObjectAction(EXTERNAL_PARTY, MATERIAL_ACCESS))),
+            rule(inSentence(COMPLAINT, EXTERNAL_PARTY), CUSTOMER_CONSENT,
+                    scopedClaim(COMPLAINT_MATERIAL, inSentence(EXTERNAL_PARTY,
+                            localPair(MATERIAL_ACCESS, CUSTOMER_CONSENT)))),
+            rule("退款|退费|返款", REFUND_INSTALLMENTS,
+                    scopedClaim("退款|退费|返款", stated(REFUND_INSTALLMENTS))),
+            rule(SPEED_TEST, localPair(NETWORK_ADAPTER, ADAPTER_SPEC),
+                    scopedClaim(SPEED_TEST, localPair(NETWORK_ADAPTER, ADAPTER_REQUIREMENT))),
+            rule(DEVICE_LOG, localPair(RETENTION, "多久|多少|多长|几(?:个)?(?:天|日|周|月|年)|期限|时限|工单关闭后"),
+                    scopedClaim(DEVICE_LOG, localPair(RETENTION, RETENTION_REQUIREMENT))),
+            rule("重复(?:扣款|入账|支付)|两(?:笔|次)(?:支付|扣款)|对账|折算",
+                    localPair(CONVERSION, RATE_REFERENCE + "|哪(?:个|天|一日)|如何|怎么|换算(?:口径|依据)?"),
+                    scopedClaim("重复(?:扣款|入账|支付)|两(?:笔|次)(?:支付|扣款)|对账|折算",
+                            localPair(CONVERSION, RATE_REFERENCE))),
+            rule("迁址|搬迁|移机|迁(?:到|去|入|往)|" + SURVEY, localPair(SURVEY, SURVEY_REUSE),
+                    scopedClaim(SURVEY_CHANGE, statedObjectAction(SURVEY, SURVEY_REUSE))),
+            rule(INVOICE, localPair(EMAIL, EMAIL_OWNERSHIP),
+                    scopedClaim(INVOICE, statedObjectAction(EMAIL, EMAIL_OWNERSHIP))));
 
     private PolicyConditionCoverage() {
     }
@@ -164,6 +221,23 @@ final class PolicyConditionCoverage {
         return QUESTION.matcher(part).find()
                 && INVOICE_CONTACT_SUBSTITUTION.scope().matcher(precedingPart + "," + part).find()
                 && INVOICE_CONTACT_SUBSTITUTION.condition().request().matcher(part).find();
+    }
+
+    static boolean asksRefundTicketWithdrawal(String part) {
+        return REFUND_TICKET_WITHDRAWAL.condition().request().matcher(part).find();
+    }
+
+    private static ScopedRequirement refundTicketWithdrawal() {
+        String action = "(?:" + WITHDRAW + ")";
+        String ticket = TICKET_DETERMINER + REFUND_TICKET;
+        String verbFirst = action + "\\s*" + ticket;
+        String objectFirst = ticket + "\\s*" + REVIEW_STAGE + "\\s*";
+        String questionModal = "(?:是否|能否|可否|如何|怎么|能不能|还(?:能|可)|能|可以|可|允许|支持|不能|不得)?";
+        // “取消新单，登记退款工单” names two actions with different objects.
+        String request = verbFirst + "|" + objectFirst + questionModal + "\\s*" + action;
+        String evidence = stated(verbFirst) + "|" + objectFirst + "(?:" + DECISION + ")\\s*" + action
+                + "|(?:" + DECISION + ")\\s*(?:把|将)" + objectFirst + action;
+        return rule("退款|退费", request, scopedClaim("退款|退费", evidence));
     }
 
     private static String invoiceField(String field) {

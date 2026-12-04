@@ -48,7 +48,7 @@ public class KnowledgeBaseService {
     private static final String RESCHEDULING =
             "改期|改(?:约|时间)|重新(?:安排|预约|选择)|另约|改到|换(?:个)?时间|延后|推迟|调整(?:排期|预约|时间)";
     private static final String INSTALLATION_RESCHEDULING = RESCHEDULING
-            + "|(?:新|调整后(?:的)?)(?:上门|施工)(?:时间|日期|时段|窗口)";
+            + "|(?:新|调(?:整)?|调整后(?:的)?)(?:上门|施工)(?:时间|日期|时段|窗口)";
     private static final List<List<String>> ACTIONS = List.of(
             List.of("退款", "退货", "退掉", "退费", "退订", "REFUND"),
             List.of("换货", "换新", "更换", "EXCHANGE"),
@@ -99,6 +99,8 @@ public class KnowledgeBaseService {
             new PolicyTopic(ProductFamily.HARDWARE, "签收|收货|到货",
                     "退货|退换|退掉|换货|(?:想|要|准备|可以)退",
                     "未激活|没激活|外包装|包装完好|原封|未拆封"),
+            new PolicyTopic(ProductFamily.HARDWARE, "质保|保修|非人为(?:硬件)?故障",
+                    "故障|损坏", "换货|换新|更换(?:全新)?设备|EXCHANGE"),
             new PolicyTopic(ProductFamily.HARDWARE, "过保|超过(?:了)?(?:保修|质保)|保修期满|质保期满",
                     "维修|检修|送修|报价|检测"),
             new PolicyTopic(ProductFamily.HARDWARE, "开箱|拆(?:[一了])?箱|包装清单|装箱|随箱|[盒箱][里内]",

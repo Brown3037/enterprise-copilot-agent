@@ -82,6 +82,16 @@ class PolicyEvidenceCheckTest {
             带宽变更未承诺出口 IP 不变 | 原址升带宽后能保留公网出口IP吗？ | 原址提升带宽需要确认新速率和资费。 | 同址升带宽可以保留公网出口IP地址。
             保留凭证没有覆盖一张还是多张 | 两条线都停用了。交回设备后，交回凭证可以共用还是要分别开具？ | 设备归还后请保留归还凭证。 | 归还设备时，每条专线必须单独开归还凭证。
             电子开票联系字段和企业识别字段 | 申请企业抬头的电子发票。旧模板有快递收件地址，能把它填作联系字段吗？这个开票资料里，联系字段和企业身份识别字段应写什么？ | 电子发票申请时请提供订单号和发票抬头。 | 电子发票申请时请提供订单号、发票抬头和电子邮箱。企业抬头还需提供纳税人识别号。
+            取消订单不能证明撤回工单 | 客户可以撤销这张已经提交的退款工单吗？ | 取消采购订单后可以登记退款工单。 | 客户可以取消已提交的退款工单。
+            退款工单作宾语 | 退款申请未审核时可否取消？ | 云服务器未开通可以登记退款申请。 | 退款申请未经审核时不得撤回。
+            并行申请需要并行依据 | 同一设备可申请退款或换货。允许同时保留两种申请吗？ | 符合条件可申请退款或换货。 | 退款与换货工单不得并行提交。
+            承包商看附件与客户授权 | 客户经理正在处理投诉。施工分包商能否查看投诉附件、是否需要客户另行同意？ | 客户经理将线下核实投诉信息。 | 投诉附件需要经客户同意才允许分包商查看。
+            同笔退款需要拆款规则 | 这笔退款已审批。可以分次打回原付款账户吗？ | 审核通过后原路退款。 | 审核通过的退款必须一次性退回。
+            网卡规格与连线不同 | 专线测速必须用千兆网卡吗？ | 有线终端直连接入设备测速。 | 测速终端的网卡最低规格为2.5GbE。
+            日志留存需要对应期限 | 原始日志要保留到工单关闭后多少天？ | 工单关闭后24小时回访，排障日志应保留。 | 故障日志须留存30天。
+            重复对账汇率选择 | 核对重复扣款时，按支付日汇率还是核对日汇率？ | 提供订单号与支付交易流水号。 | 重复扣款对账时，以支付日汇率为准。
+            换楼层重新勘察 | 企业专线迁址改到另一楼层。原勘察结果是否可沿用？ | 客户经理安排新址勘察并核对接入资源。 | 迁址更换楼层后，现场勘察必须重新勘察。
+            邮箱归属比邮箱字段更具体 | 电子发票能否用代理记账机构的邮箱收票？ | 开票需要电子邮箱与纳税人识别号。 | 电子发票可以使用由受托方提供的电子邮箱。
             """)
     void requiresEvidenceForTheSpecificCondition(String scenario, String question, String related, String explicit) {
         var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
@@ -108,5 +118,13 @@ class PolicyEvidenceCheckTest {
         var related = new PolicyHit("售后换货需核对是否可以指定设备的生产批号。", 0.9, Map.of());
         assertThat(requirements).isNotEmpty();
         assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(related))).isEmpty();
+    }
+
+    @Test
+    void treatsOrderCancellationAsTheReasonToRegisterRefund() {
+        String question = "这笔采购单没有开通。取消新订单能否先登记退款工单、钱在哪一步退？";
+        var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
+        var excerpt = new PolicyHit("尚未开通的订单可登记退款工单，审核通过后原路退回。", 0.9, Map.of());
+        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(excerpt))).containsExactly(excerpt);
     }
 }

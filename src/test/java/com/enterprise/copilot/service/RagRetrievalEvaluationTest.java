@@ -140,6 +140,12 @@ class RagRetrievalEvaluationTest {
     }
 
     @Test
+    void routesRepairedSixthBlindQuestionsThroughChatPolicyEvidence() throws IOException {
+        verifyChatPolicyEvidence("rag-evidence-blind-round6-cases.json",
+                Set.of("SX02", "SX04", "SX06", "SX10", "SX13", "SX15", "SX16", "SX18", "SX22", "SX30", "SX35"));
+    }
+
+    @Test
     void topicFallbackRespectsTheOwnedOrderProduct() {
         var mapper = new MapperBuilderAssistant(new MybatisConfiguration(), "BizOrderMapper");
         mapper.setCurrentNamespace(BizOrderMapper.class.getName());
