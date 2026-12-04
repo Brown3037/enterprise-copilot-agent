@@ -1,0 +1,212 @@
+[
+  {
+    "id": "RC01",
+    "category": "answerable",
+    "question": "采购寄到总仓的开发套件，快递 10 天前就签收了，我们部门昨天才从总仓领到。外包装完整，设备没激活绑定。现在要走七天无理由退货，是从仓库签收算还是从部门领用算？这台还在期限里吗？",
+    "expectedClauseIds": ["HARDWARE-RETURN"],
+    "rationale": "七天从物流签收起算。总仓签收已过十天，超出七天无理由退换货期限，即使外包装完好且设备未激活绑定也是如此。"
+  },
+  {
+    "id": "RC02",
+    "category": "near_no_answer",
+    "question": "云服务器的数据盘有一份仍在保留期且显示可用的快照。我们必须保留旧盘取证，按售后政策，用这个快照恢复时默认会写到一块新盘，还是直接覆盖现有的数据盘？",
+    "expectedClauseIds": [],
+    "rationale": "快照恢复条款说明编号、保留状态和可用性的核对，恢复操作默认写入的目标磁盘没有规定。"
+  },
+  {
+    "id": "RC03",
+    "category": "answerable",
+    "question": "企业专线完工后订单标记 COMPLETED。我们已经交了 COMPLAINT，财务准备把钱写成 24 小时内到账。这 24 小时对应的售后动作到底是什么，由谁来做？",
+    "expectedClauseIds": ["DEDICATED-COMPLETED"],
+    "rationale": "24 小时内的处理动作是客户经理线下核实处理投诉或人工评估工单，条款未承诺 24 小时内退款到账。"
+  },
+  {
+    "id": "RC04",
+    "category": "answerable",
+    "question": "两个项目要停用各自已开通的云服务器。A 开通了 3 天，累计流量显示刚好 10 GB。B 开通了 6 天，累计才 1 GB。A 能按开通后条件申请全额退款吗？B 若不再使用，剩余期限按政策怎么处理？",
+    "expectedClauseIds": ["CLOUD-ACTIVE-REFUND"],
+    "rationale": "全额退款要求开通后不超过五天且流量低于 10 GB，A 的用量等于阈值所以不满足。B 已超过五天，可折算剩余天数至账户余额。开通时间与流量需人工核验。"
+  },
+  {
+    "id": "RC05",
+    "category": "near_no_answer",
+    "question": "智能硬件开发套装签收第 4 天，外箱完好，整套都没激活。实验室想保留套装里的其他部件，只退其中一块扩展板，售后有按单个组件拆分退款的规则吗？",
+    "expectedClauseIds": [],
+    "rationale": "七天无理由条款针对设备，赠品条款描述整套满足退货条件的处理。两条均未规定套装内组件的部分退款。"
+  },
+  {
+    "id": "RC06",
+    "category": "unrelated_no_answer",
+    "question": "为配合云服务器夜间迁移，我们公司安排了一个夜班。HR 给这个班的员工折算调休，按当地劳动规定要按几个小时换一个小时？",
+    "expectedClauseIds": [],
+    "rationale": "询问的是员工调休的劳动规定。云服务器迁移只是排班背景，售后政策没有调休规则。"
+  },
+  {
+    "id": "RC07",
+    "category": "near_no_answer",
+    "question": "企业专线疑似跑不满签约带宽，我们已经用有线终端直连接入设备测了三次。客服做带宽达标复核时，政策规定结果必须取三次平均值还是三次中的最高值？",
+    "expectedClauseIds": [],
+    "rationale": "条款要求有线直连、记录测试时间和结果，并描述复核参考条件，未给出多次测速的统计口径。"
+  },
+  {
+    "id": "RC08",
+    "category": "answerable",
+    "question": "拆箱的新套件第一次上电没反应。IT 已查过原装电源和接线并录好了不开机的视频。除了视频还有哪个设备标识需要保留？售后核对首启故障后会安排什么？",
+    "expectedClauseIds": ["HARDWARE-DEAD-ON-ARRIVAL"],
+    "rationale": "需保留设备序列号，售后核对初始故障现象后安排检测。"
+  },
+  {
+    "id": "RC09",
+    "category": "answerable",
+    "question": "财务正在走软件订阅付款，在传电子发票资料前会准备订单号、公司抬头和收票邮箱。订单到了哪个付款节点，才符合开票条款的申请条件？资料里还缺哪一项企业信息？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-INVOICE"],
+    "rationale": "软件订阅订单付款成功后可申请电子发票。企业抬头需要在订单号、抬头、电子邮箱之外提供纳税人识别号。"
+  },
+  {
+    "id": "RC10",
+    "category": "answerable",
+    "question": "园区临时封楼，同一晚安排的两项工作都要改时间。新增企业专线的上门施工还没进场，另一个项目的云服务器迁移预约也还没开始。分别拿哪个预约或任务编号，找哪一方处理？",
+    "expectedClauseIds": ["DEDICATED-PREINSTALL-RESCHEDULE", "CLOUD-MIGRATION-REBOOK"],
+    "rationale": "专线施工尚未进场时凭施工预约单号找客户经理，云服务器迁移预约尚未开始时凭迁移任务编号找技术支持重新选窗口。"
+  },
+  {
+    "id": "RC11",
+    "category": "near_no_answer",
+    "question": "故障设备已经寄修，售后说现在处于检测阶段，还没寄回。原收货办公室本周撤掉了，政策允许我们在检测阶段把维修完成后的寄回地址改为新办公室吗？",
+    "expectedClauseIds": [],
+    "rationale": "寄修进度条款规定可查的节点及查询所需编号，未说明修改寄回地址的权限或流程。"
+  },
+  {
+    "id": "RC12",
+    "category": "near_no_answer",
+    "question": "企业软件订阅下周到期。财务想在下期扣款生效前尽量晚一些关闭自动续订，政策要求预留至少几小时？",
+    "expectedClauseIds": [],
+    "rationale": "关闭自动续订条款说明下一期不自动扣款和当期可用至到期，没有关闭操作距扣款或到期的最小提前量。"
+  },
+  {
+    "id": "RC13",
+    "category": "answerable",
+    "question": "两条企业专线刚登记了现场现象。A 车间完全断网，工程师就在接入设备旁。B 车间正常联网，但怀疑实测速率低于签约值。A 开报障要记录什么现场信息？给 B 准备复核材料时，电脑应怎么接、测完记什么？",
+    "expectedClauseIds": ["DEDICATED-OUTAGE-REPORT", "DEDICATED-SPEED-TEST"],
+    "rationale": "A 的报障信息包括线路编号、故障开始时间和接入设备指示灯状态。B 用有线终端直连接入设备测速，记录测试时间与结果。"
+  },
+  {
+    "id": "RC14",
+    "category": "near_no_answer",
+    "question": "开发套件到货时外壳撞凹，售后看过签收记录和照片，认定是运输损伤。如果要把设备寄回做损伤验收，售后政策规定客户还是销售方承担来回快递费？",
+    "expectedClauseIds": [],
+    "rationale": "运输损伤条款规定拍照、留包装和核对损伤的依据，未规定运输损伤件寄检的往返运费由谁承担。"
+  },
+  {
+    "id": "RC15",
+    "category": "answerable",
+    "question": "云服务器的订单页面显示 PENDING_SHIP，业务同事以为要等一件实体机器寄到才好取消。这个状态在云服务器订单里对应什么？现在走退款，建工单和原路退款分别在哪一步？",
+    "expectedClauseIds": ["CLOUD-PENDING-REFUND"],
+    "rationale": "云服务器的 PENDING_SHIP 表示尚未开通且未分配实例资源，可登记全额无理由 REFUND 工单，审核通过后才原路退回。"
+  },
+  {
+    "id": "RC16",
+    "category": "unrelated_no_answer",
+    "question": "我们的企业专线要接入新机房，物业同时准备做消防验收。针对机房疏散门的最小净宽，合规表里应该填多少毫米？",
+    "expectedClauseIds": [],
+    "rationale": "问题询问机房疏散门的消防规格，企业专线售后政策不包含建筑消防要求。"
+  },
+  {
+    "id": "RC17",
+    "category": "answerable",
+    "question": "同一箱智能硬件到货时外包装一角压变形。开箱登记时又看到机身序列号跟外箱标签对不上，箱上号码还能看清。收货员准备交给部署组激活，售后核对这两件事各需要哪些凭据？激活要先等吗？",
+    "expectedClauseIds": ["HARDWARE-SHIPPING-DAMAGE", "HARDWARE-SERIAL-MISMATCH"],
+    "rationale": "运输损伤核对应拍包裹、运单和受损部位并保留包装。序列号异常应暂缓激活、拍两处序列号并提交订单编号。"
+  },
+  {
+    "id": "RC18",
+    "category": "near_no_answer",
+    "question": "施工已经完成的企业专线走了投诉工单。系统里我方提交、客服受理和客户经理接单是三个时间。24 小时线下核实处理的计时从哪个时间开始？",
+    "expectedClauseIds": [],
+    "rationale": "完工专线条款提供 24 小时内线下核实处理的时限，未定义提交、受理和接单等时点中的起算事件。"
+  },
+  {
+    "id": "RC19",
+    "category": "near_no_answer",
+    "question": "同一笔云服务续费的重复入账已经由客服核实。财务关账需要一份盖电子公章的差错说明，这类申诉的售后规定承诺会提供有公章的核对凭证吗？",
+    "expectedClauseIds": [],
+    "rationale": "重复扣款条款说明核对交易记录后通知处理结果，未说明会出具带电子公章的书面凭证。"
+  },
+  {
+    "id": "RC20",
+    "category": "answerable",
+    "question": "办公室原址想把企业专线提速，工程师说现有接入资源够。要把这次提速报到采购，客户经理还需要核对哪部分条件？最后需要跟我们确认哪几个变更字段？",
+    "expectedClauseIds": ["DEDICATED-CHANGE-BANDWIDTH"],
+    "rationale": "原址改变签约带宽，除现有接入资源外还需核对合同变更条件，再确认新速率、资费及生效时间。"
+  },
+  {
+    "id": "RC21",
+    "category": "answerable",
+    "question": "实验室已把设备寄修，快递短信说维修中心收件了，我只找到了维修单号。能用它请售后核对现在是签收、检测、维修还是寄回吗？",
+    "expectedClauseIds": ["HARDWARE-REPAIR-TRACKING"],
+    "rationale": "寄修后可凭维修单号或寄件物流单号查询，售后可核对维修中心签收、检测、维修或寄回状态。"
+  },
+  {
+    "id": "RC22",
+    "category": "near_no_answer",
+    "question": "原办公室的企业专线还有半年预付款，搬迁勘察后发现新址暂时无法接入。如果放弃迁址，可以按政策把原线路余下的预付款划到本公司另一条已开通的专线上吗？",
+    "expectedClauseIds": [],
+    "rationale": "迁址条款描述新址勘察和资源核对，未规定放弃迁址时能否在不同专线合同间划转预付款。"
+  },
+  {
+    "id": "RC23",
+    "category": "unrelated_no_answer",
+    "question": "我们会把刚买的智能硬件带到展会做现场演示。主办方要求买公众责任险，保险单上除了我司，是否必须把展馆也列作附加被保险人？",
+    "expectedClauseIds": [],
+    "rationale": "展会公众责任险的被保险人范围属于活动保险安排，与智能硬件售后条款无关。"
+  },
+  {
+    "id": "RC24",
+    "category": "answerable",
+    "question": "云服务器昨天中断，客户在申请服务额度的时候已经给了实例号和中断起止时间。客服判断是否符合补偿条件时，会用哪两类记录或约定来核对？",
+    "expectedClauseIds": ["CLOUD-SLA-CREDIT"],
+    "rationale": "由客服对照服务协议和监控记录确认额度补偿资格。"
+  },
+  {
+    "id": "RC25",
+    "category": "near_no_answer",
+    "question": "智能硬件套装已满足退货条件。订单送的是激活后就用过的电子兑换码，没有实物。退套装时，政策规定这张已使用的兑换码会从退款里扣多少钱吗？",
+    "expectedClauseIds": [],
+    "rationale": "赠品条款规定实物赠品应随主商品寄回，未规定已使用电子兑换码的抵扣或计算金额。"
+  },
+  {
+    "id": "RC26",
+    "category": "answerable",
+    "question": "旧专线已经停用。网管库里有一台运营商借用的光猫和一台我司自购路由器，两台都随线路用过。按这条售后政策，哪类设备在归还范围内？交接上要凭哪份清单？",
+    "expectedClauseIds": ["DEDICATED-DEVICE-RETURN"],
+    "rationale": "归还条款适用于运营方租借的光猫或路由器，按设备交接清单办理。自购路由器不属于该条款所述的租借设备。"
+  },
+  {
+    "id": "RC27",
+    "category": "near_no_answer",
+    "question": "未开通的云服务器全额退款审核已经通过，但原公司银行卡注销了，银行把原路退款退回了。政策说这种原路退款失败时，能不能登记一个新的收款账户重退？",
+    "expectedClauseIds": [],
+    "rationale": "未开通退款条款规定通过审核后原路退回，没有定义原渠道失败后的退款补救流程或其他账户能否接收。"
+  },
+  {
+    "id": "RC28",
+    "category": "answerable",
+    "question": "软件订阅本期用到月底。财务想把下期续费从系统自动扣款改成公司按采购单手动付款。关掉自动续订后，下期还会有自动扣款吗？如果要接着用，能不能在本期到期前手动续上？",
+    "expectedClauseIds": ["CLOUD-SUBSCRIPTION-AUTORENEW"],
+    "rationale": "关闭自动续订后下一订阅周期不再自动扣款，计划继续用的客户可在到期日前手动续费。"
+  },
+  {
+    "id": "RC29",
+    "category": "answerable",
+    "question": "已过保的开发套件在维修中心检测过了，对方把报价发给了我们。还在走内部审批，想知道报价发出来后厂里就能开修，还是要等到我们确认？",
+    "expectedClauseIds": ["HARDWARE-OUT-OF-WARRANTY"],
+    "rationale": "过保设备可付费维修，维修中心检测后提供报价，客户确认报价后才安排维修。"
+  },
+  {
+    "id": "RC30",
+    "category": "near_no_answer",
+    "question": "上个月停用的专线留着一台租借路由器和电源，交接清单也在。旧项目员工都转到外地了，售后政策允许把设备交给异地城市的任一家运营商营业点吗？",
+    "expectedClauseIds": [],
+    "rationale": "条款规定按设备交接清单归还租借设备并保存凭证，未说明异地交回或可受理的网点范围。"
+  }
+]

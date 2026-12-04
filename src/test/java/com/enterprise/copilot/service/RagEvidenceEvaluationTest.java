@@ -46,15 +46,28 @@ class RagEvidenceEvaluationTest {
     void reportsBlindDataset() throws IOException {
         var report = evaluateSuite("blind", "rag-evidence-blind-cases.json", "rag-evidence-blind-eval.json", 24, 12);
         requireQuality(report, 10, 12);
-        var missingEvidence = report.results().stream()
-                .filter(row -> !coversGoldClauses(row.afterGate(), row.question().expectedClauseIds()))
-                .map(row -> row.question().id()).toList();
-        assertThat(missingEvidence).as("Incomplete evidence for the original blind set").isEmpty();
+        requireCompleteEvidence(report);
     }
 
     @Test
-    void reportsIndependentBlindRetest() throws IOException {
-        evaluateSuite("blind_retest", "rag-evidence-blind-retest-cases.json", "rag-evidence-blind-retest-eval.json", 30, 15);
+    void guardsIndependentBlindRetestAgainstRegressions() throws IOException {
+        var report = evaluateSuite("blind_retest", "rag-evidence-blind-retest-cases.json",
+                "rag-evidence-blind-retest-eval.json", 30, 15);
+        requireQuality(report, 15, 15);
+        requireCompleteEvidence(report);
+    }
+
+    @Test
+    void reportsThirdBlindDataset() throws IOException {
+        evaluateSuite("blind_round3", "rag-evidence-blind-round3-cases.json",
+                "rag-evidence-blind-round3-eval.json", 30, 15);
+    }
+
+    private static void requireCompleteEvidence(Report report) {
+        var missingEvidence = report.results().stream()
+                .filter(row -> !coversGoldClauses(row.afterGate(), row.question().expectedClauseIds()))
+                .map(row -> row.question().id()).toList();
+        assertThat(missingEvidence).as("Incomplete evidence in %s", report.suite()).isEmpty();
     }
 
     private static void requireQuality(Report report, int minimumHitAt1, int minimumHitAt2) {

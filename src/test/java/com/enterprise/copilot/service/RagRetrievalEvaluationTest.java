@@ -1,11 +1,14 @@
 package com.enterprise.copilot.service;
 
+import com.baomidou.mybatisplus.core.MybatisConfiguration;
+import com.baomidou.mybatisplus.core.metadata.TableInfoHelper;
 import com.enterprise.copilot.config.RagConfig;
 import com.enterprise.copilot.entity.BizOrder;
 import com.enterprise.copilot.mapper.BizOrderMapper;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,7 +30,9 @@ import static com.enterprise.copilot.service.KnowledgeBaseService.bigrams;
 import static com.enterprise.copilot.service.KnowledgeBaseService.coverage;
 import static com.enterprise.copilot.service.KnowledgeBaseService.normalize;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class RagRetrievalEvaluationTest {
 
@@ -40,6 +45,7 @@ class RagRetrievalEvaluationTest {
     private Path cacheDirectory;
 
     private PolicyCorpus.Snapshot snapshot;
+    private BizOrderMapper orders;
     private KnowledgeBaseService knowledge;
 
     @BeforeEach
@@ -48,7 +54,8 @@ class RagRetrievalEvaluationTest {
         var corpus = new PolicyCorpus(new ClassPathResource("docs/after_sales_policy.md"), cacheDirectory,
                 config.policyTextSplitter(), config.knowledgeEmbedding("", "", "", ""));
         snapshot = corpus.reload();
-        knowledge = new KnowledgeBaseService(corpus, mock(BizOrderMapper.class));
+        orders = mock(BizOrderMapper.class);
+        knowledge = new KnowledgeBaseService(corpus, orders);
     }
 
     @Test
@@ -103,9 +110,35 @@ class RagRetrievalEvaluationTest {
 
     @Test
     void routesRepairedBlindQuestionsThroughChatPolicyEvidence() throws IOException {
-        var ids = Set.of("BL02", "BL03", "BL04", "BL10", "BL13", "BL15");
+        verifyChatPolicyEvidence("rag-evidence-blind-cases.json", Set.of("BL02", "BL03", "BL04", "BL10", "BL13", "BL15"));
+    }
+
+    @Test
+    void routesRepairedSecondBlindQuestionsThroughChatPolicyEvidence() throws IOException {
+        verifyChatPolicyEvidence("rag-evidence-blind-retest-cases.json",
+                Set.of("NB05", "NB11", "NB13", "NB14", "NB16", "NB21", "NB26"));
+    }
+
+    @Test
+    void topicFallbackRespectsTheOwnedOrderProduct() {
+        var mapper = new MapperBuilderAssistant(new MybatisConfiguration(), "BizOrderMapper");
+        mapper.setCurrentNamespace(BizOrderMapper.class.getName());
+        TableInfoHelper.initTableInfo(mapper, BizOrder.class);
+        var order = new BizOrder();
+        order.setUserId("U1001");
+        order.setOrderNo("ORD-SCOPE42");
+        order.setProductName("企业级云服务器");
+        order.setStatus("COMPLETED");
+        when(orders.selectList(any())).thenReturn(List.of(order));
+
+        String question = "订单 ORD-SCOPE42 的开发板开箱时，包装清单写有原装适配器，盒里却没有。能补发吗？";
+        assertThat(knowledge.buildRagContext(question, "U1001").evidence()).doesNotContain("HARDWARE-");
+        assertThat(knowledge.buildRagContext(question, "U1002").evidence()).contains("HARDWARE-MISSING-PARTS");
+    }
+
+    private void verifyChatPolicyEvidence(String input, Set<String> ids) throws IOException {
         List<RagEvidenceEvaluationTest.Question> blindQuestions = new ObjectMapper().readValue(
-                Path.of("evals", "rag-evidence-blind-cases.json").toFile(), new TypeReference<>() {});
+                Path.of("evals", input).toFile(), new TypeReference<>() {});
         var repairedQuestions = blindQuestions.stream().filter(question -> ids.contains(question.id())).toList();
         assertThat(repairedQuestions).extracting(RagEvidenceEvaluationTest.Question::id)
                 .containsExactlyInAnyOrderElementsOf(ids);

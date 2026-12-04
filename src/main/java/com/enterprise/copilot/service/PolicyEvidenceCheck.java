@@ -23,15 +23,38 @@ final class PolicyEvidenceCheck {
     private static final String DETAIL_QUESTION = "是否|能否|能不能|可不可以|可以|有无|有没有|会不会|要不要|"
             + "什么|哪些|多少|还是|怎么|如何|哪(?:个|种)|几个|支持|谁负责|谁承担|由谁";
     private static final String NAMED_DETAIL_GAP = "[^。;?!，,\\r\\n]{0,22}";
+    private static final String PHONE_CONTACT = "电话|热线|联系号码";
+    private static final String PHONE_NUMBER_QUESTION = "(?:" + PHONE_CONTACT + ")(?:的)?(?:号码)?\\s*"
+            + "(?:(?:是|为)?(?:多少|什么|哪个|哪些)|(?:怎么|如何)(?:查|找|获取|拨打|联系))"
+            + "|(?:哪个|哪一个|什么)(?:报修|报障|客服|服务)?(?:" + PHONE_CONTACT + ")"
+            + "|(?:拨打|拨|打)(?:哪个|哪一个|什么)号码";
+    private static final String PHONE_HOURS_QUESTION = near(PHONE_CONTACT, "工作时间|服务时段|24\\s*小时|(?:几点|何时|什么时候)"
+            + "(?:能|可|可以|开始)?(?:接听|打|有人|上班|下班)|(?:有|无)人接听", NAMED_DETAIL_GAP);
+    private static final String CLOCK_TIME = "\\d{1,2}(?::[0-5]\\d|点(?:[0-5]?\\d分)?)";
+    private static final String EXCHANGE = "换货|调换|换购|换成|换为|换作|更换|换一(?:台|款|种)|换(?:高配|低配)";
+    private static final String OTHER_MODEL = "跨(?:型号|款式|规格|配置)|(?:另(?:一[个种款档台]?|个)?|其他|其它|别的|不同|任意)"
+            + "[^。;?!，,\\r\\n]{0,6}(?:型号|款式|规格|配置)|(?:更高|更低)(?:的)?(?:规格|配置)|高配版|低配版";
+    private static final String EXCHANGE_MODEL_POLICY = near("支持|允许|可以|不可|不得|不能|不予|禁止",
+            OTHER_MODEL, NAMED_DETAIL_GAP) + "|(?:仅能|仅限|仅支持|只可|只能|只限|只支持|必须)"
+            + "[^。;?!，,\\r\\n]{0,12}(?:同|相同|原)(?:型号|规格|配置|款)";
+    private static final String PRICE_DIFFERENCE = "差价|价差";
+    private static final String PRICE_DIFFERENCE_POLICY = "(?:补(?:足|齐|缴)?|支付|收取|退(?:回|还)?|免除|免收)"
+            + "[^。;?!，,\\r\\n]{0,6}(?:" + PRICE_DIFFERENCE + ")|(?:" + PRICE_DIFFERENCE + ")"
+            + "[^。;?!，,\\r\\n]{0,6}(?:退回|退还|补足|补齐|支付|收取|结算|核算)";
     private static final String REFUND_POSTING = "到账|入账(?!户)|收到退款";
     private static final String REFUND_PAYOUT = "打款|款项退回|原路退回|退回原.{0,12}账户|"
             + "(?:退回(?:到|至)?|退还至?|退到|退至)(?:原|那张|同一张)?(?:付款|支付)?(?:信用卡|银行卡|卡)";
     private static final String PAYOUT_TIME_QUESTION =
             "(?:" + REFUND_PAYOUT + ")(?:最晚|最迟|需要|要)?\\s*(?:" + TIME_QUESTION + ")"
                     + "|(?:" + TIME_QUESTION + ")[^。;?!，,]{0,10}(?:" + REFUND_PAYOUT + ")";
-    private static final String PRICE_BASIS = "标价|原价|折后价|付款额|(?:实付|实际支付|实际付款)(?:的)?(?:金额|款额|价格)";
+    private static final String PRICE_BASIS = "标价|挂牌价|原价|折后价|付款额|(?:实付|实际支付|实际付款)(?:的)?(?:金额|款额|价格)";
+    private static final String PRICE_CALCULATION = "(?:计算|折算|折成|核算|为准|作为基数)";
     private static final String PRICE_BASIS_FORMULA = "(?:按|以)[^。;?!，,]{0,12}(?:" + PRICE_BASIS
-            + ")[^。;?!，,]{0,8}(?:计算|折算|折成|核算|为准|作为基数)";
+            + ")[^。;?!，,]{0,8}" + PRICE_CALCULATION;
+    private static final String DAILY_RATE = "日单价|日均单价|日均价|(?:每日|每天)(?:的)?(?:单价|价格)";
+    private static final String DAILY_RATE_FORMULA = "(?:" + DAILY_RATE + ")[^。;?!，,]{0,8}(?:"
+            + PRICE_BASIS_FORMULA + ")|(?:按|以)[^。;?!，,]{0,12}(?:(?:挂牌|促销|原|折后)|(?:"
+            + PRICE_BASIS + ")[^。;?!，,]{0,8})(?:" + DAILY_RATE + ")[^。;?!，,]{0,8}" + PRICE_CALCULATION;
     private static final String TRAFFIC_ACCOUNTING_QUESTION = "计入|算入|纳入|算不算|只算|也算|都算|"
             + "(?:统计|计量|计算)口径|(?:怎么|如何)(?:计|算|统计)";
     private static final String TRAFFIC_ACCOUNTING_EVIDENCE = "计入|算入|纳入|计作|(?:只|仅)(?:统计|计|算)|"
@@ -134,8 +157,14 @@ final class PolicyEvidenceCheck {
             namedDetail("转给|转让|转赠|共享额度|跨账号"),
             namedDetail("补发整机|整机补发|新标签|重新贴标|补寄标签|更换标签"),
             namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址"),
-            fact(near("电话|热线|联系号码", DETAIL_QUESTION + "|几点|工作时间|服务时段|24\\s*小时"),
-                    near("电话|热线|联系号码", "\\d{3,4}(?:[ -]?\\d){4,11}|全天|24\\s*小时|(?:工作|服务)时段")),
+            fact(PHONE_NUMBER_QUESTION, near(PHONE_CONTACT, "\\d{3,4}(?:[ -]?\\d){4,11}", NAMED_DETAIL_GAP)),
+            fact(PHONE_HOURS_QUESTION, near(PHONE_CONTACT, "全天|24\\s*小时|" + CLOCK_TIME
+                    + "\\s*(?:至|到|[-~—])\\s*" + CLOCK_TIME + "|(?:仅|只在)(?:工作日|工作时间)(?:接听|有人)",
+                    NAMED_DETAIL_GAP)),
+            fact(near(EXCHANGE, OTHER_MODEL, NAMED_DETAIL_GAP),
+                    inSamePart(EXCHANGE, EXCHANGE_MODEL_POLICY, "。;?!，,\\r\\n")),
+            fact(near(EXCHANGE, PRICE_DIFFERENCE, NAMED_DETAIL_GAP),
+                    inSamePart(EXCHANGE, PRICE_DIFFERENCE_POLICY, "。;?!，,\\r\\n")),
             fact("(?:最多|最少|上限|下限).{0,12}(?:几|多少)次|(?:改期|申请|重试|更换|补发).{0,9}(?:几|多少)次",
                     "(?:最多|最少|上限|下限|限).{0,8}" + NUMBER + "\\s*次|不限次数|无次数限制"),
             fact(near("保修|质保|保留期|有效期", "重新(?:起算|计算|开始|算)|沿用.{0,8}(?:到期日|期限)|从.{0,12}(?:起算|重新算)"),
@@ -154,6 +183,8 @@ final class PolicyEvidenceCheck {
             fact(PAYOUT_TIME_QUESTION, durationOfRefundEvent(REFUND_PAYOUT)),
             fact(near("余额", PRICE_BASIS_FORMULA + "|(?:折算|计算)(?:基准|基数)|按什么.{0,4}(?:金额|价格)"),
                     near("余额", PRICE_BASIS_FORMULA)),
+            fact(inSameSentence("折算|折成|余额|退款|退费", near(DAILY_RATE, DETAIL_QUESTION + "|(?:吗|么)\\s*$")),
+                    near("余额|退款|退费|退订|剩余天数|余期", DAILY_RATE_FORMULA, "[^。;?!,\\r\\n]{0,22}")),
             timing("办结|结案|最终处理|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果",
                     "办结|结案|处理完毕|处理完成|最终.{0,6}(?:结果|回复|反馈)|答复结果"),
             timing("核实|核查|响应|受理|首次回复|首次反馈", "核实|核查|响应|受理|首次回复|首次反馈"),
@@ -233,13 +264,20 @@ final class PolicyEvidenceCheck {
     }
 
     private static String near(String first, String second) {
-        String gap = "[^。;?!\\r\\n]{0,22}";
+        return near(first, second, "[^。;?!\\r\\n]{0,22}");
+    }
+
+    private static String near(String first, String second, String gap) {
         return "(?:" + first + ")" + gap + "(?:" + second + ")|(?:" + second + ")" + gap + "(?:" + first + ")";
     }
 
     private static String inSameSentence(String topic, String detail) {
-        String sentence = "[^。;?!\\r\\n]*";
-        return "(?:^|[。;?!\\r\\n])(?=" + sentence + "(?:" + topic + "))" + sentence + "(?:" + detail + ")";
+        return inSamePart(topic, detail, "。;?!\\r\\n");
+    }
+
+    private static String inSamePart(String topic, String detail, String separators) {
+        String part = "[^" + separators + "]*";
+        return "(?:^|[" + separators + "])(?=" + part + "(?:" + topic + "))" + part + "(?:" + detail + ")";
     }
 
     record Condition(Pattern request, Pattern evidence) {

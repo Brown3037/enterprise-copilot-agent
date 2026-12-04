@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class KnowledgeBaseService {
     public static final String NO_POLICY_EVIDENCE =
             "当前售后政策缺少足够依据来核验您问到的条件。请联系人工客服，提供订单号和需要核验的问题。本次未创建工单。";
     private static final double CONFIDENCE_THRESHOLD = 0.65;
+    private static final double SHARED_TOPIC_BONUS = 0.20;
     private static final int VECTOR_TOP_K = 5;
     private static final int RESULT_LIMIT = 2;
     private static final BigDecimal WORKFLOW_REVIEW_AMOUNT = new BigDecimal("5000.00");
@@ -54,6 +57,18 @@ public class KnowledgeBaseService {
             "自动续订", "自动续费", "降配", "重复扣款", "迁移预约", "快照", "额度补偿", "发票",
             "无法开机", "无法启动", "运输损伤", "缺少配件", "缺配件", "赠品", "序列号不符", "寄修", "过保",
             "施工改期", "施工预约", "迁址", "断网", "报障", "测速", "签约带宽", "归还设备", "设备归还");
+    private static final List<PolicyTopic> TOPIC_ALIASES = List.of(
+            new PolicyTopic(ProductFamily.HARDWARE, "签收|收货|到货", "退货|退换|换货|换一[台件套]",
+                    "激活绑定|未激活|没激活|外包装|包装完好|原封|未拆封"),
+            new PolicyTopic(ProductFamily.HARDWARE, "开箱|包装清单|装箱|随箱|盒[里内]|箱[里内]",
+                    "配件|适配器|电源线|附件", "缺少|缺件|缺失|遗漏|没有|漏装|漏掉|补[发寄]|少了|缺了"),
+            new PolicyTopic(ProductFamily.CLOUD, "续费|续订|续约",
+                    "重复(?:扣款|入账|支付)|(?:两|二|2)(?:笔|条|次)(?:扣款|支付|交易|入账)|(?:扣了|付了)(?:两|二|2)次"),
+            new PolicyTopic(ProductFamily.DEDICATED, "断网|断线|掉线|(?:无法|不能)(?:联网|连网|上网)|连不上网|上不了网",
+                    "报修|报障|排查|线路编号|指示灯|告警灯|故障开始时间"),
+            new PolicyTopic(ProductFamily.CLOUD, "快照|磁盘恢复点", "恢复|备份|回滚|保留期|有效期|过期"),
+            new PolicyTopic(ProductFamily.HARDWARE, "赠品|随单赠送|下单赠送", "退货|退回|寄回|退换",
+                    "主商品|主设备|主件|整套|随订单|随单|订单赠品"));
 
     private final PolicyCorpus corpus;
     private final BizOrderMapper orders;
@@ -169,7 +184,8 @@ public class KnowledgeBaseService {
             return List.of();
         }
         PolicyCorpus.Snapshot snapshot = corpus.snapshot();
-        Set<ProductFamily> families = queryFamilies(query, queryFeatures.families(), orderFamilies);
+        Set<ProductFamily> scopedFamilies = orderFamilies.isEmpty() ? queryFeatures.families() : orderFamilies;
+        Set<ProductFamily> families = scopedFamilies.isEmpty() ? inferQueryFamilies(query) : scopedFamilies;
         List<Document> vectorHits = snapshot.store().similaritySearch(SearchRequest.builder().query(query)
                 .topK(VECTOR_TOP_K).similarityThreshold(0.0).build());
         Map<String, Double> similarity = new HashMap<>();
@@ -181,11 +197,36 @@ public class KnowledgeBaseService {
             }
         }
 
-        return snapshot.documents().stream()
+        List<PolicyHit> hits = topPolicies(snapshot.documents().stream()
                 .filter(doc -> families.isEmpty() || families.contains(product(doc)))
                 .map(doc -> new RankedPolicy(doc, combinedScore(queryFeatures, families, doc,
-                        similarity.getOrDefault(doc.getId(), 0.0))))
-                .filter(hit -> hit.score() >= CONFIDENCE_THRESHOLD)
+                        similarity.getOrDefault(doc.getId(), 0.0)))));
+        if (!hits.isEmpty()) {
+            return hits;
+        }
+
+        // A paraphrase can lose word overlap while still sharing a specific after-sales topic with a clause.
+        List<PolicyTopic> topics = TOPIC_ALIASES.stream()
+                .filter(topic -> scopedFamilies.isEmpty() || scopedFamilies.contains(topic.family()))
+                .filter(topic -> topic.matches(query)).toList();
+        if (topics.isEmpty()) {
+            return List.of();
+        }
+
+        return topPolicies(snapshot.documents().stream()
+                .filter(doc -> matchesTopic(doc, topics))
+                .map(doc -> new RankedPolicy(doc, combinedScore(queryFeatures, Set.of(product(doc)), doc,
+                        similarity.getOrDefault(doc.getId(), 0.0)) + SHARED_TOPIC_BONUS)));
+    }
+
+    private static boolean matchesTopic(Document document, List<PolicyTopic> topics) {
+        String text = normalize(document.getText());
+        ProductFamily family = product(document);
+        return topics.stream().anyMatch(topic -> topic.family() == family && topic.matches(text));
+    }
+
+    private static List<PolicyHit> topPolicies(Stream<RankedPolicy> ranked) {
+        return ranked.filter(hit -> hit.score() >= CONFIDENCE_THRESHOLD)
                 .sorted(Comparator.comparingDouble(RankedPolicy::score).reversed()
                         .thenComparing(hit -> hit.document().getId()))
                 .limit(RESULT_LIMIT)
@@ -228,17 +269,11 @@ public class KnowledgeBaseService {
     private static boolean requiresPolicy(String text) {
         return !groups(text, ACTIONS).isEmpty()
                 || POLICY_TOPICS.stream().anyMatch(text::contains)
-                || isCloudRenewalBillingQuery(text);
+                || isCloudRenewalBillingQuery(text)
+                || TOPIC_ALIASES.stream().anyMatch(topic -> topic.matches(text));
     }
 
-    private static Set<ProductFamily> queryFamilies(String query, Set<ProductFamily> explicitFamilies,
-                                                   Set<ProductFamily> orderFamilies) {
-        if (!orderFamilies.isEmpty()) {
-            return orderFamilies;
-        }
-        if (!explicitFamilies.isEmpty()) {
-            return explicitFamilies;
-        }
+    private static Set<ProductFamily> inferQueryFamilies(String query) {
         // Resolve shorthand from the query before scoring. Order-based policy rules still use canonical product names.
         var families = EnumSet.noneOf(ProductFamily.class);
         if ((query.contains("套件") || query.contains("套装")) && HARDWARE_ORDER_DETAILS.matcher(query).find()) {
@@ -316,6 +351,16 @@ public class KnowledgeBaseService {
     }
 
     private record RankedPolicy(Document document, double score) {
+    }
+
+    private record PolicyTopic(ProductFamily family, List<Pattern> requiredTerms) {
+        PolicyTopic(ProductFamily family, String... requiredTerms) {
+            this(family, Arrays.stream(requiredTerms).map(Pattern::compile).toList());
+        }
+
+        boolean matches(String text) {
+            return requiredTerms.stream().allMatch(terms -> terms.matcher(text).find());
+        }
     }
 
     public record PolicyHit(String content, double score, Map<String, Object> metadata) {
