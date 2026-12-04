@@ -40,15 +40,27 @@ class PolicyEvidenceCheckTest {
             热线服务时段 | 请问企业专线报修电话几点可以打？ | 企业专线报障电话为400-123-4567。 | 企业专线报修热线24小时接听。
             跨型号换货 | 签收没满七天，能换成另一款配置更高的型号吗？ | 包装完好未激活的设备支持七天内无理由换货。 | 七天内换货仅支持同型号。
             跨型号换货及差价 | 我想补差价换成其他型号，政策允许吗？ | 七天内支持换成其他型号，具体以库存为准。 | 七天内支持补齐差价后换成其他型号。
+            快照恢复目标盘 | 从快照恢复时会写入一块新盘，还是覆盖当前数据盘？ | 检查快照编号，状态可用且在保留期内就能恢复。 | 快照恢复时只会写到一块新盘。
+            套装部分退货 | 我想保留套装主体，只退一块扩展板，能拆分退款吗？ | 整套退货时主商品和赠品一起寄回。 | 审核通过后支持按单个组件拆分退款。
+            多次测速统计 | 带宽达标核验取三次中的最高值还是平均值？ | 请有线直连设备测速，并记录每次测速的时间和结果。 | 带宽复核采用三次测速结果的平均值。
+            关闭续订提前量 | 下期扣款前至少要提前几小时关闭自动续订？ | 关闭自动续订后，下期不会自动扣款。 | 关闭自动续订须至少提前2小时。
+            投诉时限起算 | 投诉工单24小时线下核实时限从哪个环节开始计时？ | 客户经理在24小时内线下核实处理。 | 处理时限自客户经理接单时起算。
+            核对结果盖章 | 客服会出具有公章的核对凭证吗？ | 客服确认是否重复入账后通知核对结果。 | 核实后可提供加盖电子公章的差错说明。
+            线路预付款划转 | 停用后，能把预付款划转给同公司另一条专线吗？ | 客户经理会核对线路编号和新地址是否具备接入资源。 | 允许将原线路预付款划转到另一条在用专线。
+            退款失败更换账户 | 原路退款失败，能不能登记新的收款账户重退？ | 审核通过的未开通订单原路退回。 | 原路退款失败后，可以登记新的收款账户重新退款。
+            租借设备异地归还 | 运营方租借的路由器停用后可以交回外地营业厅吗？ | 核对租借设备序列号后按交接清单归还。 | 租借设备异地归还时只能交给指定的运营商服务网点。
+            询问到期承诺与动作 | 财务准备写成24小时内到账。这24小时对应什么售后动作，由谁做？ | 投诉工单由客户经理在48小时内线下核实处理。 | 投诉工单由客户经理在24 小时内线下核实处理。
+            询问未报数字的时限 | 这项时限对应什么售后动作，由谁做？ | 工单处理完成后会联系客户。 | 投诉工单由客户经理在24小时内线下核实处理。
+            询问真实到账与承诺 | 这笔款最迟多久能到账？这24小时对应什么步骤，谁负责？ | 投诉工单由客户经理在24小时内线下核实处理。 | 财务人员在审核通过后24小时内完成打款，信用卡退款审核通过后24小时内到账。
             """)
     void requiresEvidenceForTheSpecificCondition(String scenario, String question, String related, String explicit) {
         var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
         var relatedHit = new PolicyHit(related, 0.9, Map.of());
         var supportedHit = new PolicyHit(explicit, 0.9, Map.of());
         assertThat(requirements).as(scenario).isNotEmpty();
-        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(relatedHit))).isEmpty();
+        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(relatedHit))).as(scenario).isEmpty();
         assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(supportedHit)))
-                .containsExactly(supportedHit);
+                .as(scenario).containsExactly(supportedHit);
     }
 
     @Test

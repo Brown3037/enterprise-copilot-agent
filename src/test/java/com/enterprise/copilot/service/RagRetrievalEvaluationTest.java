@@ -120,6 +120,12 @@ class RagRetrievalEvaluationTest {
     }
 
     @Test
+    void routesRepairedThirdBlindQuestionsThroughChatPolicyEvidence() throws IOException {
+        verifyChatPolicyEvidence("rag-evidence-blind-round3-cases.json",
+                Set.of("RC02", "RC03", "RC05", "RC07", "RC08", "RC10", "RC12", "RC13", "RC18", "RC19", "RC22", "RC27", "RC30"));
+    }
+
+    @Test
     void topicFallbackRespectsTheOwnedOrderProduct() {
         var mapper = new MapperBuilderAssistant(new MybatisConfiguration(), "BizOrderMapper");
         mapper.setCurrentNamespace(BizOrderMapper.class.getName());
@@ -146,6 +152,11 @@ class RagRetrievalEvaluationTest {
             var context = knowledge.buildRagContext(question.question(), "U1001");
             assertThat(context.needsPolicy()).as(question.id()).isTrue();
             assertThat(context.insufficient()).as(question.id()).isEqualTo(question.expectedClauseIds().isEmpty());
+            if (question.expectedClauseIds().isEmpty()) {
+                assertThat(knowledge.buildSpecificPolicyContext(question.question(), "U1001"))
+                        .as("Workflow handoff for %s", question.id()).hasValueSatisfying(specific ->
+                                assertThat(specific.insufficient()).isTrue());
+            }
             for (String clause : question.expectedClauseIds()) {
                 assertThat(context.evidence()).as(question.id()).contains(clause);
             }

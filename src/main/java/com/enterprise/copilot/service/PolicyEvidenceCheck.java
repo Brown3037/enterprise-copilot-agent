@@ -2,16 +2,18 @@ package com.enterprise.copilot.service;
 
 import com.enterprise.copilot.service.KnowledgeBaseService.PolicyHit;
 
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 /** Checks whether the retrieved text supports a specific detail requested by the customer. */
 final class PolicyEvidenceCheck {
 
     private static final Pattern QUESTION_PARTS = Pattern.compile("[。!?；;\\r\\n]+");
     private static final String NUMBER = "(?:\\d{1,8}(?:\\.\\d{1,4})?|[零一二两三四五六七八九十百半]{1,12})";
-    private static final String DURATION = NUMBER + "\\s*(?:个)?(?:工作日|自然日|小时|分钟|天|日|周|月|年)";
+    private static final String DURATION_UNIT = "工作日|自然日|小时|分钟|天|日|周|月|年";
+    private static final String DURATION = NUMBER + "\\s*(?:个)?\\s*(?:" + DURATION_UNIT + ")";
     private static final String TIME_QUESTION = "多久|多长时间|等多长|几(?:个)?(?:工作日|自然日|小时|天|周|月)"
             + "|多少(?:个)?(?:工作日|小时|天|日)|何时|什么时候|哪天|几时|最晚|最迟|"
             + "(?:时限|时效|期限|周期)(?:要求|限制)?(?:为|是|有)?(?:多少|多长|什么|多久|$)|"
@@ -100,7 +102,87 @@ final class PolicyEvidenceCheck {
     private static final String DATA_LOSS_TIME_QUESTION = TIME_QUESTION + "|(?:几|多少)(?:秒|分钟)|多少时间";
     private static final String RESCHEDULING = "改期|改约|变更预约";
     private static final String RESCHEDULING_FEE = "(?:" + RESCHEDULING + ")(?:服务|手续)?费(?:用)?";
+    private static final String RESTORE_TARGET =
+            "(?:写入|写到|恢复到|恢复至|还原到|还原至)(?:一块|一个)?(?:新(?:的)?|其他|另一块|原(?:有)?|现有|当前)(?:的)?(?:数据盘|磁盘|盘|卷)"
+                    + "|覆盖(?:掉)?(?:现有|当前|原有|原)?(?:的)?(?:数据盘|磁盘|源盘|原盘|卷)"
+                    + "|恢复(?:的)?(?:目标盘|目标磁盘|目标卷|写入位置)";
+    private static final String PARTIAL_RETURN =
+            "拆分(?:退款|退货)|拆套(?:退款|退货)|部分(?:退货|退款)|(?:单独|只|仅)(?:退货|退款)(?:其中|部分|某个)"
+                    + "|(?:单独|只|仅)退(?:还|回)?(?:其中)?(?:一个|一块|一件|部分|某个)?"
+                    + "(?:组件|部件|扩展板|配件|子件|其中一[个块件])"
+                    + "|(?:按|针对)(?:单个|单独的|单一)(?:组件|部件|配件|子件)(?:退款|退货)";
+    private static final String POLICY_PERMISSION = "允许|可以|支持|禁止|不得|只能|仅限|不可|不能|不予";
+    private static final String SPEED_CHECK = "测速|(?:带宽|速率)(?:达标)?(?:核验|复核|测试)";
+    private static final String SPEED_STATISTIC =
+            "平均(?:值|速率)|最高(?:值|速率)|最低(?:值|速率)|最大值|最小值|中位数|百分位|统计口径";
+    private static final String DISABLE_AUTORENEW = "(?:关闭|取消|停止|停用|撤销)自动(?:续费|续订|续约|扣款)";
+    private static final String RENEWAL_DEADLINE =
+            "提前|最迟|最晚|截止|(?:(?:至少|预留)" + TIME_QUESTION + ")"
+                    + "|(?:到期|扣款|扣费|续订)(?:前|之前)[^。;?!]{0,10}(?:" + TIME_QUESTION + ")";
+    private static final String RENEWAL_LEAD_TIME = APPLICATION_CUTOFF
+            + "|(?:到期|扣款|扣费|续订)(?:前|之前)\\s*(?:至少|不少于)?\\s*" + DURATION
+            + "|不(?:限提前量|要求提前|设最短提前量)|无需提前";
+    private static final String TIME_START_QUESTION =
+            "(?:计时|倒计时|起算|时限)[^。;?!，,]{0,10}(?:从|自)(?:哪[个一]?|什么|何种)"
+                    + "|(?:从|自)(?:哪个|哪一|什么)(?:时间|时刻|时点|节点|环节|事件)(?:开始|算起|计起|起算)";
+    private static final String TIME_START_EVENT = "提交|申请|受理|登记|立案|接单|确认|收到|完成|发出|签收|审核通过";
+    private static final String STATED_TIME_START = "(?:自|从)[^。;?!，,]{0,18}(?:" + TIME_START_EVENT + ")"
+            + "(?:之时|之日|以后|之后|时|后)?(?:开始计时|开始计算|计起|算起|起算|起计算)";
+    private static final String STAMP = "盖(?:电子)?(?:公)?章|加盖(?:电子)?(?:公)?章|(?:电子)?公章|电子签章";
+    private static final String DOCUMENT = "凭证|证明|说明|回执|报告|申请书|函件|文件|材料";
+    private static final String ISSUE_DOCUMENT = "提供|出具|开具|签发|开立|提交|补交|开出";
+    private static final String PREPAYMENT = "预付款|预付费用|预付费余额|合同余额|剩余款项|剩余费用|余款";
+    private static final String LEDGER_TRANSFER =
+            "(?:跨(?:线路|专线|合同|订单|项目))[^。;?!，,]{0,8}(?:划转|转账|结转|转用|抵扣)"
+            + "|(?:划(?:转到?|到|至|给)|转(?:到|入|给|移至|至|用到)|挪到|结转到?|抵(?:扣|作))"
+                    + "[^。;?!，,]{0,8}(?:另(?:外)?一[个条份笔项]?|其他|其它|别的|不同|新签)"
+                    + "[^。;?!，,]{0,9}(?:线路|专线|合同|订单|项目)";
+    private static final String REFUND_FAILURE =
+            "(?:原路退款|退款|退款渠道|原付款账户)(?:失败|未成功|不可用)|(?:原|旧)(?:付款|支付)?(?:账户|银行卡)(?:已经|已)?(?:注销|关闭|失效)"
+                    + "|重退|重新(?:退款|退回|打款)";
+    private static final String ALTERNATIVE_REFUND_ACCOUNT =
+            "(?:新(?:的)?|其他|其它|另(?:一[个张种]|外的)?|非原(?:有的)?|改用|更换)"
+                    + "[^。;?!，,]{0,5}(?:收款账户|退款账户|付款账户|银行账户|银行卡|账户|渠道)";
+    private static final String RETURN_DEVICE = "归还|交回|送还|退还|交给|交还";
+    private static final String RETURN_SITE = "(?:异地|外地|跨(?:地区|省市|省|市|城))[^。;?!，,]{0,18}"
+            + "(?:归还|交回|送还|退还|网点|营业厅|营业点|门店|受理点)"
+            + "|(?:任一[家处个]?|任何|指定|本地|原(?:办理|装机)?)[^。;?!，,]{0,8}"
+            + "(?:网点|营业厅|营业点|门店|受理点)";
+    private static final String DURATION_REFERENCE_START = "(?:这(?:个|段|项)?|该|此|上述|所说的)\\s*";
+    private static final String DURATION_REFERENCE = DURATION_REFERENCE_START + "(?:" + DURATION + "|时限|期限)";
+    private static final Pattern ASKS_WHAT_DURATION_MEANS = Pattern.compile(inSameSentence(DURATION_REFERENCE,
+            "(?:对应|指代|指的是|是指|针对|用于)[^。;?!]{0,18}(?:什么|哪些|哪个|哪一|谁)"
+                    + "|由谁|谁来(?:执行|处理|核实|操作)|哪一方(?:负责|处理|核实)"));
+    private static final Pattern ASKS_WHO_OWNS_DEADLINE = Pattern.compile(inSameSentence(DURATION_REFERENCE,
+            "由谁|谁来|谁负责|哪一方(?:负责|处理|执行)"));
+    private static final Pattern REFERENCED_DURATION = Pattern.compile(
+            DURATION_REFERENCE_START + "(" + NUMBER + ")\\s*(?:个)?\\s*(" + DURATION_UNIT + ")");
+    private static final Pattern PROPOSED_REFUND_DEADLINE = Pattern.compile(
+            "(?:写(?:成|为|作)|记(?:成|为|作)|以为|理解为|当作|标(?:成|为|作))[^。;?!，,]{0,8}"
+                    + DURATION + "\\s*(?:之内|以内|内)[^。;?!，,]{0,6}(?:" + REFUND_POSTING + "|" + REFUND_PAYOUT + ")");
+    private static final String STATED_ACTION_DEADLINE = "\\s*(?:之内|以内|内)[^。;?!，,]{0,9}"
+            + "(?:核实|核查|排查|处理|反馈|响应|审核|补发|到账|打款|退回|上门|修复|送达)";
+    private static final String DEADLINE_OWNER = "客户经理|技术支持|客服|运维人员|售后|维修中心|服务人员|财务人员";
     private static final List<Condition> CONDITIONS = List.of(
+            fact(inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET),
+                    inSameSentence("快照|还原|数据盘恢复", RESTORE_TARGET)),
+            fact(PARTIAL_RETURN, near(PARTIAL_RETURN, POLICY_PERMISSION + "|须|需|必须", NAMED_DETAIL_GAP)),
+            fact(inSameSentence(SPEED_CHECK, SPEED_STATISTIC),
+                    inSameSentence(SPEED_CHECK, "(?:取|采用|使用|以|计算|按)[^。;?!，,]{0,10}(?:" + SPEED_STATISTIC + ")"
+                            + "|不(?:限定|规定)(?:取值方式|统计口径)|无需多次(?:测速|测试)")),
+            fact(inSameSentence(DISABLE_AUTORENEW, RENEWAL_DEADLINE),
+                    inSameSentence(DISABLE_AUTORENEW, RENEWAL_LEAD_TIME)),
+            fact(TIME_START_QUESTION, STATED_TIME_START),
+            fact(inSameSentence(near(ISSUE_DOCUMENT, STAMP, NAMED_DETAIL_GAP),
+                            "(?:" + DOCUMENT + ")[^。;?!]{0,10}(?:吗|么|可否|行不行)\\s*$|(?:是否|会不会|能否|有没有)"),
+                    near(ISSUE_DOCUMENT, near(STAMP, DOCUMENT, NAMED_DETAIL_GAP), NAMED_DETAIL_GAP)),
+            fact(inSameSentence(PREPAYMENT, LEDGER_TRANSFER),
+                    inSameSentence(PREPAYMENT, near(POLICY_PERMISSION, LEDGER_TRANSFER, NAMED_DETAIL_GAP))),
+            fact(inSameSentence(REFUND_FAILURE, ALTERNATIVE_REFUND_ACCOUNT),
+                    inSameSentence(REFUND_FAILURE, near(POLICY_PERMISSION + "|需(?:提供|登记|绑定|改用)",
+                            ALTERNATIVE_REFUND_ACCOUNT, NAMED_DETAIL_GAP))),
+            fact(inSameSentence(RETURN_DEVICE, RETURN_SITE),
+                    inSameSentence(RETURN_DEVICE, near(POLICY_PERMISSION + "|需|须", RETURN_SITE, NAMED_DETAIL_GAP))),
             fact(inSameSentence(RENEWAL, near(RENEWAL_OFFER, OFFER_REUSE)),
                     inSameSentence(RENEWAL, near(RENEWAL_OFFER, OFFER_REUSE_DECISION
                             + "|(?:按|以)(?:续费时价格|当期价|原价)"))),
@@ -154,7 +236,7 @@ final class PolicyEvidenceCheck {
             namedDetail("公章|盖章|申请书|签字|营业执照|身份证|合同原件"),
             namedDetail("更换收货地址|变更收货地址|不同的收货地址|改寄|改配送地址"),
             namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修"),
-            namedDetail("转给|转让|转赠|共享额度|跨账号"),
+            namedDetail("(?<!划)(?:转给|转让|转赠)|共享额度|跨账号"),
             namedDetail("补发整机|整机补发|新标签|重新贴标|补寄标签|更换标签"),
             namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址"),
             fact(PHONE_NUMBER_QUESTION, near(PHONE_CONTACT, "\\d{3,4}(?:[ -]?\\d){4,11}", NAMED_DETAIL_GAP)),
@@ -219,9 +301,40 @@ final class PolicyEvidenceCheck {
     }
 
     static List<List<Condition>> requestedConditions(String normalizedQuestion) {
-        return Arrays.stream(QUESTION_PARTS.split(normalizedQuestion))
-                .map(part -> CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).toList())
+        String[] parts = QUESTION_PARTS.split(normalizedQuestion);
+        return IntStream.range(0, parts.length)
+                .mapToObj(index -> requestedPart(parts, index))
+                .map(PolicyEvidenceCheck::conditionsForPart)
                 .filter(conditions -> !conditions.isEmpty()).toList();
+    }
+
+    private static List<Condition> conditionsForPart(String part) {
+        var conditions = CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).toList();
+        if (!ASKS_WHAT_DURATION_MEANS.matcher(part).find()) {
+            return conditions;
+        }
+        var reference = REFERENCED_DURATION.matcher(part);
+        String duration = reference.find()
+                ? "(?<![0-9.零一二两三四五六七八九十百半])" + Pattern.quote(reference.group(1))
+                + "\\s*(?:个)?\\s*" + Pattern.quote(reference.group(2))
+                : DURATION;
+        String evidence = duration + STATED_ACTION_DEADLINE;
+        var requested = new ArrayList<>(conditions);
+        if (ASKS_WHO_OWNS_DEADLINE.matcher(part).find()) {
+            requested.add(new Condition(ASKS_WHO_OWNS_DEADLINE, Pattern.compile(near(DEADLINE_OWNER, evidence, NAMED_DETAIL_GAP))));
+        } else {
+            requested.add(new Condition(ASKS_WHAT_DURATION_MEANS, Pattern.compile(evidence)));
+        }
+        return requested;
+    }
+
+    private static String requestedPart(String[] parts, int index) {
+        String part = parts[index];
+        // If the next sentence asks what the deadline refers to, a proposed interpretation is context.
+        if (index + 1 < parts.length && ASKS_WHAT_DURATION_MEANS.matcher(parts[index + 1]).find()) {
+            return PROPOSED_REFUND_DEADLINE.matcher(part).replaceAll("");
+        }
+        return part;
     }
 
     static List<PolicyHit> supportedEvidence(List<List<Condition>> requirements, List<PolicyHit> candidates) {
