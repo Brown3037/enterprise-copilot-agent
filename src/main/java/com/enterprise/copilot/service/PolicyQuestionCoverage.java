@@ -42,10 +42,11 @@ final class PolicyQuestionCoverage {
     private PolicyQuestionCoverage() {
     }
 
-    static List<Condition> requested(String questionPart) {
+    static List<Condition> requested(String questionPart, List<Condition> explicitConditions) {
         var conditions = new ArrayList<Condition>();
         for (String clause : CLAUSE.split(questionPart)) {
-            if (!INQUIRY.matcher(clause).find()) {
+            if (!INQUIRY.matcher(clause).find() || explicitConditions.stream()
+                    .anyMatch(condition -> condition.request().matcher(clause).find())) {
                 continue;
             }
             // A lead-in can establish the scenario. It cannot stand in for the object of the request.

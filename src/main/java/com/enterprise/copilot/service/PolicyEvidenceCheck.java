@@ -332,7 +332,9 @@ final class PolicyEvidenceCheck {
                 .filter(condition -> condition != WITHDRAWAL_DETAIL || !refundTicketWithdrawal)
                 .filter(condition -> condition.request().matcher(legacyPart).find()).forEach(conditions::add);
         if (!isActionDeadlineQuestion(part)) {
-            return conditions.isEmpty() ? PolicyQuestionCoverage.requested(part) : conditions;
+            // A typed requirement in one clause must not hide a separate request in the same sentence.
+            conditions.addAll(PolicyQuestionCoverage.requested(part, conditions));
+            return conditions;
         }
         var reference = REFERENCED_DURATION.matcher(part);
         String duration = reference.find()

@@ -722,7 +722,56 @@ mvn -B '-Dtest=RagEvidenceEvaluationTest#reportsIndependentBlindRetest' test
 
 原有评测逐题无回退。旧关键词与混合检索的对照指标一致，业务评测的 12 道可回答对照题和 7 项工作流边界全部通过。
 
-运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest' test` 复跑。第七、第八批逐题报告分别写入 `target/rag-evidence-blind-round7-eval.json` 和 `target/rag-evidence-blind-round8-eval.json`。复现第八批基线时，在 `34db119` 的工作树中复制同一份试题和评测类，运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest#reportsEighthBlindDataset' test`。
+运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest' test` 复跑。第七、第八批逐题报告分别写入 `target/rag-evidence-blind-round7-eval.json` 和 `target/rag-evidence-blind-round8-eval.json`。复现这轮第八批盲测时，使用 `f62713c` 的试题和评测类，分别在 `34db119` 和 `f62713c` 的工作树中运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest#reportsEighthBlindDataset' test`。
+
+### 第八批盲测的十五道修复及第九批盲测
+
+基线 `f62713c` 上，6 道无答案题通过了证据检查，4 道可回答题在候选阶段返回空，5 道双条款题只召回一条标注政策。
+
+整句检索只找到零到一条候选时，再从相邻分句或重复提到的同一对象中匹配业务需求。只有局部表达明确指向单条政策、且能组成覆盖两个不同需求的证据组合时，才允许弱匹配的候选进入 Top 2。证据检查逐项核验条款是否对所问对象与条件给出了明确规定。同一句中的另一项独立提问也要通过检查，证据不足时转人工核验。
+
+| 用例 | 基线归因 | 修复后的证据判定 |
+| --- | --- | --- |
+| `SZ01` | 已开通退款与下期降配分散在两个条件分支，整句召回为空。 | 同时覆盖退款的开通时长及用量核验、降配生效周期，返回 `CLOUD-ACTIVE-REFUND` 和 `CLOUD-SUBSCRIPTION-DOWNGRADE`。 |
+| `SZ02` | 赠品随套件寄回被当成赠品零售价纳入退款基数的依据。 | 单独核验退款金额的计算口径，缺证据时转人工。 |
+| `SZ03` | 只召回专线完工售后，「线上退费」未与完工处理需求对齐，第二个重测需求无法参与双条款匹配。 | 同时召回 `DEDICATED-COMPLETED` 和 `DEDICATED-SPEED-TEST`，覆盖售后途径与有线直连测速。 |
+| `SZ05` | 召回了赠品随退，漏掉开箱发现撞痕应补拍和留存的证据。 | 同时返回 `HARDWARE-SHIPPING-DAMAGE` 和 `HARDWARE-GIFT-RETURN`。 |
+| `SZ07` | 快照恢复匹配成功，口语表达「套餐降一档」未召回下期降配。 | 同时返回 `CLOUD-SNAPSHOT-RECOVERY` 和 `CLOUD-SUBSCRIPTION-DOWNGRADE`。 |
+| `SZ09` | 停用设备交回和另一仓库的断线报障分处不同语段，整句未召回。 | 分别匹配交接清单和报修字段，返回 `DEDICATED-DEVICE-RETURN` 和 `DEDICATED-OUTAGE-REPORT`。 |
+| `SZ14` | 超保付费维修和箱贴、机身尾号不一致分属两台设备，整句未召回。 | 分别匹配检测后报价及编号证据，返回 `HARDWARE-OUT-OF-WARRANTY` 和 `HARDWARE-SERIAL-MISMATCH`。 |
+| `SZ15` | 只命中总部原址降带宽，漏掉新仓施工人员进场前改上门日期。 | 同时返回 `DEDICATED-PREINSTALL-RESCHEDULE` 和 `DEDICATED-CHANGE-BANDWIDTH`。 |
+| `SZ17` | 运输损伤留证义务被当成承运商赔付可抵扣售后核损金额的依据。 | 单独核验赔付抵扣口径，缺证据时转人工。 |
+| `SZ18` | 新址勘察后告知迁移方案，被当成向旧址物业送达撤线告知并取得签收的依据。 | 核验所问通知的对象、送达责任及签收要求，缺证据时转人工。 |
+| `SZ19` | 中断服务额度与尚未分配实例的备用订单取消分散在两笔业务中，整句未召回。 | 同时返回 `CLOUD-SLA-CREDIT` 和 `CLOUD-PENDING-REFUND`。 |
+| `SZ21` | 迁址材料命中，旧址测速的连接方式和记录项缺少证据。 | 同时返回 `DEDICATED-SPEED-TEST` 和 `DEDICATED-ADDRESS-RELOCATION`。 |
+| `SZ22` | 单笔付款开票和重复扣款核对两条均通过，缺少合并不同订单开票的规则。 | 核验合并开票的适用范围，缺证据时转人工。 |
+| `SZ24` | 断网报障和线路排查被当成可切换备用线路或保证原带宽的依据。 | 核验临时替代服务及其履约条件，缺证据时转人工。 |
+| `SZ30` | 记录测速时间和结果被当成可以提交截图或必须上传原始文件的依据。 | 单独核验结果提交格式，缺证据时转人工。 |
+
+第八批已纳入持续评测门禁，要求 18 道可回答题首位命中且在 Top 2 检出全部标注条款，18 道无答案题全部拒答。聊天入口复跑了全部 15 道修复题，工作流入口验证了 6 道无答案题转人工核验。
+
+第九批由未参与修复的标注者独立编写。36 道题包括 18 道可回答题、15 道近邻无答案题和 3 道无关题。正例覆盖 25 条政策，其中 12 道双条款题分别来自云服务、硬件、专线，每类 4 道。12 组条款组合均未在历史评测中出现，题面与历史 463 条问题及追问做归一化去重。代码与评分程序定稿后解封。基线和修复版使用相同的题集、政策文本、默认本地 N-gram 向量和评分程序。下表按证据检查后的结果计分。[第九批盲测题与标注](evals/rag-evidence-blind-round9-cases.json)
+
+| 指标 | `f62713c` | 修复后 |
+| --- | ---: | ---: |
+| 开发、验证和保留集无答案误返回 | 0/45 | 0/45 |
+| 开发、验证和保留集可回答 Hit@2 | 44/45 | 44/45 |
+| 前七批盲测完整证据命中 Top 2 / 无答案误返回 | 114/114 / 0/114 | 114/114 / 0/114 |
+| 第八批无答案误返回 | 6/18（33.3%） | 0/18（0.0%） |
+| 第八批可回答 Hit@2 | 14/18（77.8%） | 18/18（100.0%） |
+| 第八批可回答完整证据命中 Top 2 | 9/18（50.0%） | 18/18（100.0%） |
+| 第八批双条款题完整命中 | 3/12 | 12/12 |
+| 第九批无答案误返回 | 11/18（61.1%） | 11/18（61.1%） |
+| 第九批近邻无答案误返回 | 11/15（73.3%） | 11/15（73.3%） |
+| 第九批可回答 Hit@2 | 14/18（77.8%） | 14/18（77.8%） |
+| 第九批可回答完整证据命中 Top 2 | 9/18（50.0%） | 9/18（50.0%） |
+| 第九批双条款题完整命中 | 5/12 | 5/12 |
+
+第九批逐题输出一致，本轮在独立盲测上尚未取得指标提升。11 道误返回均为近邻题，例如 `TA02` 检到了快照恢复条款，但条款缺少目录级恢复的规定，`TA23` 检到了测速条款，但条款缺少是否需要暂停另一条业务专线的规定。4 道可回答未命中题中，`TA09`、`TA14`、`TA31` 无候选，`TA34` 召回正确的质保条款后被证据检查拒绝。另有 5 道双条款题只返回一条正确证据。
+
+原有题集的命中、完整证据与拒答逐题无回退。28 道关键词与混合检索对照题的排序和分数一致，业务评测的 12 道可回答对照题和 7 项工作流边界全部通过。
+
+运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest' test` 复跑。第八、第九批逐题报告分别写入 `target/rag-evidence-blind-round8-eval.json` 和 `target/rag-evidence-blind-round9-eval.json`。复现第九批基线时，在 `f62713c` 的独立工作树中复制当前第九批试题和 `RagEvidenceEvaluationTest.java`，运行 `mvn -B '-Dtest=RagEvidenceEvaluationTest#reportsNinthBlindDataset' test`。
 
 ## 对话反馈与 Badcase 回归
 

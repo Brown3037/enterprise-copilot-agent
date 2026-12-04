@@ -4,6 +4,7 @@ import com.enterprise.copilot.service.PolicyEvidenceCheck.Condition;
 
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Binds an explicit policy decision to the requested action, object, and business context. */
 final class PolicyConditionCoverage {
@@ -15,6 +16,7 @@ final class PolicyConditionCoverage {
                     + "|(?:可(?:以)?)(?!能)|必须|务必|请(?:先|勿|不要)|应当|应先|应|需要|须|需|无需|不用|不必|会|不会|将)";
     private static final Pattern QUESTION = Pattern.compile(
             "吗\\s*$|么\\s*$|是否|能否|可否|有没有|有无|能不能|可不可以|允不允许|会不会|还是|要不要"
+                    + "|有(?:无|没有)?(?:明文)?(?:规定|要求|写明)|(?:谁|哪一方)(?:来|负责|应当)?(?:送达|通知|签收)"
                     + "|多久|多长时间|什么时候|什么(?:规定|条件|要求)|哪些(?:规定|条件|要求)|如何|怎么"
                     + "|(?:多少|几)(?:个)?(?:工作日|自然日|天|日|周|月|年|小时)"
                     + "|(?:哪(?:一)?种|哪类|何种)(?:书面(?:证明|凭证)|联系人|收件人)|按什么(?:顺序|优先级)"
@@ -155,6 +157,47 @@ final class PolicyConditionCoverage {
                     + "逐(?:次|一)|(?:每|各)次|分别记录|(?:怎么|怎样|如何)(?:选择?|填写?|记录)";
     private static final String CHOSEN_OUTAGE =
             "最(?:长|短|早|晚)(?:的)?(?:一|这|那)?(?:次|回)|第[一二三]次|首次|最后一次|末次|逐次|每次|各次|分别";
+    private static final String REFUND_BASIS = "(?:退款|退费)(?:计算|核算)?(?:基数|基准|金额|口径)|可退金额";
+    private static final String ITEM_VALUE =
+            "零售价|标价|市场价|票面金额|面值|优惠券(?:面额)?|券面(?:额|金额)|返利|积分(?:折抵额|价值)?|税金|运费|附加费";
+    private static final String INCLUDED_VALUE =
+            "(?:不)?(?:计入|纳入|算入|算进|并入)|算不算(?:入|进)?|作为(?:一部分|基数)";
+    private static final String LOSS_VALUE = "核损(?:金额|款项)?|损失(?:金额|款项)|(?:理赔|补偿|赔付|赔偿)(?:金额|基数|款项)";
+    private static final String OTHER_COMPENSATION =
+            "(?:承运商|承运方|物流公司|保险(?:方|公司)|第三方)(?:的)?(?:已付|支付的)?(?:赔偿|赔付|理赔|补偿|赔款)";
+    private static final String OFFSET_VALUE =
+            "(?:不)?(?:扣除|扣掉|减掉|减去|抵扣|折抵|抵减|冲抵)|相抵|扣不扣|抵不抵";
+    private static final String OUTSIDE_NOTICE =
+            "(?:撤线|拆线)(?:告知|通知|函)|告知书|通知书|通知函|书面通知|(?:这|该|此)份(?:告知|通知)";
+    private static final String NOTICE_SERVICE = "送达|交付|转交|递交|通知(?:给|至)|提供给";
+    private static final String SERVICE_OWNER =
+            "谁|哪(?:一)?方|哪(?:个|家)(?:单位|机构)|由[^。;?!，,\\r\\n]{0,12}(?:还是|或由)";
+    private static final String NAMED_SENDER = "客户(?:经理)?|运营方|服务商|物业|客服人员|承包商|施工方|售后";
+    private static final String ACKNOWLEDGEMENT = "签收回执|签收证明|签收凭据|收悉回执|回执|签收单";
+    private static final String ACQUIRE_RECEIPT = "取得|获取|拿到|索取|出具|提交|提供|保存|保留|留存";
+    private static final String SEPARATE_ORDERS = CROSS_ORDER
+            + "|不同(?:订阅|采购|服务|付款)订单|独立订单(?:号)?|各自(?:有)?(?:独立|不同)订单号|按订单|每(?:笔|张)订单";
+    private static final String CONSOLIDATED_BILLING = "合并|归并|合开|汇总|一起|统一|集中|分别|分开|单独"
+            + "|合成一(?:张|份)|合开一(?:张|份)";
+    private static final String SECONDARY_SERVICE =
+            "(?:备用|备选|临时|替代|应急)(?:线路|专线|链路|网络|通道|接入|节点|服务|设备)";
+    private static final String PROVIDE_OR_SWITCH =
+            "提供|安排|开通|切(?:换|至|到|给)|启用|借用|分配|转(?:接|入|用)";
+    private static final String SERVICE_LEVEL = "带宽|速率|容量|时段|可用性|合同标准";
+    private static final String GUARANTEE_LEVEL = "保证|保障|保留|保持|达到|不低于|降到|降低|相同|一致|沿用";
+    private static final String ARTIFACT = "结果|记录|凭(?:据|证)|证据|证明|报告|材料|附件";
+    private static final List<String> ARTIFACT_FORMATS = List.of("截图|截屏", "纸质原件", "原始(?:文件|数据)|导出件",
+            "电子副本", "复印件", "扫描件", "\\bPDF\\b", "\\bJPE?G\\b", "\\bPNG\\b", "\\bCSV\\b");
+    private static final String SUBMIT_FORMAT =
+            "作为|当作|充当|替代|提交|上传|报送|接受|认可|使用|允许|保存|归档";
+    private static final String REQUIRE_FORMAT = "格式|文件类型|数据类型|档案类型";
+    private static final String UNRESTRICTED_FORMAT = "不限(?:制)?格式|格式不限|格式无要求";
+    private static final String UNRESOLVED_CLAIM =
+            "是否|能否|可否|会不会|有没有|待(?:确定|核实|核验|确认)|另行确认|以(?:人工)?确认结果为准";
+
+    private static final List<ScopedRequirement> FORMAT_REQUIREMENTS = ARTIFACT_FORMATS.stream()
+            .map(format -> rule(ARTIFACT, localPair(format, SUBMIT_FORMAT), resolvedClaim(ARTIFACT, formatDecision(format))))
+            .toList();
 
     private static final List<ScopedRequirement> REQUIREMENTS = List.of(
             decision("换新|换货|替换设备|更换(?:全新)?设备",
@@ -268,7 +311,22 @@ final class PolicyConditionCoverage {
             rule(INNER_PACKING, localPair(OUTER_PACKING, OUTER_PACKING_ALONE + "|足够|够不够|是否够"),
                     scopedClaim(SHIPPING_DAMAGE, statedObjectAction(OUTER_PACKING, OUTER_PACKING_ALONE))),
             rule(inSentence(OUTAGE_REPORT, INTERMITTENT_OUTAGE), localPair(OUTAGE_START, OCCURRENCE_SELECTION),
-                    scopedClaim(localPair(OUTAGE_REPORT, INTERMITTENT_OUTAGE), localPair(OUTAGE_START, CHOSEN_OUTAGE))));
+                    scopedClaim(localPair(OUTAGE_REPORT, INTERMITTENT_OUTAGE), localPair(OUTAGE_START, CHOSEN_OUTAGE))),
+            amountTreatment(REFUND_BASIS, ITEM_VALUE, INCLUDED_VALUE),
+            amountTreatment(LOSS_VALUE, OTHER_COMPENSATION, OFFSET_VALUE),
+            rule(OUTSIDE_NOTICE, localPair(SERVICE_OWNER, NOTICE_SERVICE),
+                    resolvedClaim(OUTSIDE_NOTICE, "(?:由|应由|须由)\\s*(?:" + NAMED_SENDER + ")" + CLAIM_GAP
+                            + "(?:" + NOTICE_SERVICE + ")")),
+            rule(OUTSIDE_NOTICE, localPair(ACKNOWLEDGEMENT, ACQUIRE_RECEIPT),
+                    resolvedClaim(OUTSIDE_NOTICE, statedObjectAction(ACKNOWLEDGEMENT, ACQUIRE_RECEIPT))),
+            rule(inSentence(INVOICE, SEPARATE_ORDERS), localPair(INVOICE, CONSOLIDATED_BILLING),
+                    resolvedClaim(SEPARATE_ORDERS, statedObjectAction(INVOICE, CONSOLIDATED_BILLING))),
+            rule(SECONDARY_SERVICE, localPair(SECONDARY_SERVICE, PROVIDE_OR_SWITCH),
+                    resolvedClaim(SECONDARY_SERVICE, statedObjectAction(SECONDARY_SERVICE, PROVIDE_OR_SWITCH))),
+            rule(SECONDARY_SERVICE, localPair(GUARANTEE_LEVEL, SERVICE_LEVEL),
+                    resolvedClaim(SECONDARY_SERVICE, statedObjectAction(SERVICE_LEVEL, GUARANTEE_LEVEL))),
+            rule(ARTIFACT, localPair(ARTIFACT, REQUIRE_FORMAT), resolvedClaim(ARTIFACT,
+                    formatDecision(String.join("|", ARTIFACT_FORMATS)) + "|" + UNRESTRICTED_FORMAT)));
 
     private PolicyConditionCoverage() {
     }
@@ -278,7 +336,7 @@ final class PolicyConditionCoverage {
             return List.of();
         }
         String context = precedingPart + "," + part;
-        return REQUIREMENTS.stream()
+        return Stream.concat(REQUIREMENTS.stream(), FORMAT_REQUIREMENTS.stream())
                 .filter(rule -> rule.scope().matcher(context).find())
                 .map(ScopedRequirement::condition)
                 .filter(condition -> condition.request().matcher(part).find())
@@ -328,6 +386,16 @@ final class PolicyConditionCoverage {
         return rule(scope, localPair(object, action), scopedClaim(scope, statedObjectAction(object, action)));
     }
 
+    private static ScopedRequirement amountTreatment(String basis, String component, String action) {
+        return rule(basis, localPair(component, action), resolvedClaim(basis, statedObjectAction(component, action)));
+    }
+
+    private static String formatDecision(String format) {
+        return statedObjectAction(format, SUBMIT_FORMAT)
+                + "|(?:格式(?:为|须为|仅限)|支持格式(?:为|包括)|不(?:接受|认可|能上传)|仅接受)"
+                + SEGMENT + "(?:" + format + ")";
+    }
+
     private static String statedObjectAction(String object, String action) {
         String declaredEffect = "(?:" + object + ")" + CLAIM_GAP + "(?:" + DECISION + ")" + CLAIM_GAP
                 + "(?:" + action + ")";
@@ -357,11 +425,21 @@ final class PolicyConditionCoverage {
     }
 
     private static String scopedClaim(String scope, String claim) {
+        return scopedClaim(scope, claim, "");
+    }
+
+    private static String resolvedClaim(String scope, String claim) {
+        return scopedClaim(scope, claim, UNRESOLVED_CLAIM);
+    }
+
+    private static String scopedClaim(String scope, String claim, String unresolved) {
         String start = "(?:^|[。;?!，,\\r\\n])";
         String segment = "[^。;?!，,\\r\\n]*";
+        String decision = unresolved.isEmpty() ? "" : "(?!" + segment + "(?:" + unresolved + "))";
         // A comma can connect a condition to its consequence only when the lead-in establishes applicability.
         String leadIn = segment + "(?:" + scope + ")" + SEGMENT + "(?:时|前|后|期间|情况下|情形下)\\s*[,，]";
-        return start + "(?:(?=" + segment + "(?:" + scope + "))" + segment + "|" + leadIn + segment + ")"
+        return start + "(?:" + decision + "(?=" + segment + "(?:" + scope + "))" + segment
+                + "|" + leadIn + decision + segment + ")"
                 + "(?:" + claim + ")";
     }
 

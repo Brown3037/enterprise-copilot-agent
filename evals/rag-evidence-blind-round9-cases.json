@@ -1,0 +1,302 @@
+[
+  {
+    "id": "TA01",
+    "category": "answerable",
+    "question": "这台企业云主机开通到今天刚好第五天，管理台显示已用 9.6 GB。采购今天可以按全额退费条件提交吗，要人工看哪两个数据？预算如果通过，我们保留实例但把自动续订关掉，本期还能跑到什么时候？",
+    "expectedClauseIds": [
+      "CLOUD-ACTIVE-REFUND",
+      "CLOUD-SUBSCRIPTION-AUTORENEW"
+    ],
+    "rationale": "开通五天以内含第五天且流量低于 10 GB 可全额退款，开通时间和流量需人工核验。关闭自动续订后，当前已付周期可以用到到期日。"
+  },
+  {
+    "id": "TA02",
+    "category": "near_no_answer",
+    "question": "云主机的旧磁盘快照已被清理，技术支持帮我们确认还有一份备份。现在只想把备份中的客户导出目录取回来，其余目录要保持原样，政策允许按目录恢复吗？",
+    "expectedClauseIds": [],
+    "rationale": "快照条款说明删除后由技术支持确认可用备份，未规定备份是否支持目录级恢复。"
+  },
+  {
+    "id": "TA03",
+    "category": "answerable",
+    "question": "第六天给开发套件第一次接电时它一点反应都没有，盒子保存完好，设备也从未激活。报这次开机故障前要先检查什么、留下什么？主管如果改走七日无理由退货，售后还会核对哪些资格条件？",
+    "expectedClauseIds": [
+      "HARDWARE-DEAD-ON-ARRIVAL",
+      "HARDWARE-RETURN"
+    ],
+    "rationale": "首次通电无法启动需检查原装电源与连接，保留故障视频及设备序列号。无理由退货的资格按签收七天内、外包装完好及未激活绑定核验。"
+  },
+  {
+    "id": "TA04",
+    "category": "near_no_answer",
+    "question": "我们针对完工的企业专线已有一张投诉单。客户经理看完现场说签约资料可能填错。如果复核结果符合退费条件，能把这张投诉直接改为退款工单并沿用它的单号吗？",
+    "expectedClauseIds": [],
+    "rationale": "完工售后条款提供投诉和人工评估渠道，未规定既有投诉工单可转换类型或沿用单号。"
+  },
+  {
+    "id": "TA05",
+    "category": "answerable",
+    "question": "签的是 200M 企业专线，近期有人反映实测偏低。同时财务在评估留在现址升级带宽。要对低速做正式测速，笔记本应怎样接线、需留哪两项数据？升级签约带宽时客户经理会先审什么，最后给我们确认哪些信息？",
+    "expectedClauseIds": [
+      "DEDICATED-SPEED-TEST",
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ],
+    "rationale": "应使用有线终端直连接入设备并记录测试时间和结果。同址变更带宽时先查接入资源和合同变更条件，再确定速率、资费和生效时间。"
+  },
+  {
+    "id": "TA06",
+    "category": "near_no_answer",
+    "question": "寄修的智能硬件过保了，检测后收到一份同时涉及接口板和风扇的报价。我们这次只能批准修接口板，过保付费维修流程允许对同一台设备拆开确认报价、先修其中一项吗？",
+    "expectedClauseIds": [],
+    "rationale": "过保条款规定接收检测后报价、客户确认后维修，未规定维修报价能否按零件拆开确认。"
+  },
+  {
+    "id": "TA07",
+    "category": "answerable",
+    "question": "给周末值班员留两条待办。这台企业云主机同一续费订单出现两笔扣款，现场同事去找客服前应拿齐哪些编号？另有一份用于回滚的磁盘快照仍显示可用，恢复前需要核对哪两个字段？",
+    "expectedClauseIds": [
+      "CLOUD-RENEWAL-DUPLICATE-CHARGE",
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ],
+    "rationale": "续费扣款核对需要续费订单号及两笔支付交易流水号。云服务器磁盘恢复前须核对快照编号和保留状态。"
+  },
+  {
+    "id": "TA08",
+    "category": "near_no_answer",
+    "question": "云主机没有配置快照，明天的迁移还没开始，我们现在要重排时间窗口。技术支持是否要求先成功创建一份快照，才接受这次改期？",
+    "expectedClauseIds": [],
+    "rationale": "迁移改期条款说明凭迁移任务编号联系技术支持重新选时间，未将创建快照列为改期受理条件。"
+  },
+  {
+    "id": "TA09",
+    "category": "answerable",
+    "question": "我们打算把已在运营的企业专线从园区南门机房搬到北门机房。客户经理发了迁址资料征集表，我这一侧要填哪两个信息？对方拿到资料后要做哪一步才能出方案和预计工期？",
+    "expectedClauseIds": [
+      "DEDICATED-ADDRESS-RELOCATION"
+    ],
+    "rationale": "客户应提交线路编号与新地址。客户经理安排新址勘察，核对接入资源后告知迁移方案及预计周期。"
+  },
+  {
+    "id": "TA10",
+    "category": "near_no_answer",
+    "question": "套件的机身序列号跟外箱标签对不上，售后说激活先停一下。外箱印字磨花了，我能不能用签收时下载的电子装箱单上的编号替换外箱标签照片？",
+    "expectedClauseIds": [],
+    "rationale": "序列号核对条款要求拍摄机身与外包装两处编号，并提交订单编号，未规定电子装箱单能否替代外箱标签照片。"
+  },
+  {
+    "id": "TA11",
+    "category": "answerable",
+    "question": "我们有一台套件到货时外箱被水浸了，当班的人先把照片留档。后来设备获准寄修，我们已寄往维修中心。最初报运输损伤要拍哪些地方、留什么包装？现在想查寄修进度，凭哪个编号可以查到哪些环节？",
+    "expectedClauseIds": [
+      "HARDWARE-SHIPPING-DAMAGE",
+      "HARDWARE-REPAIR-TRACKING"
+    ],
+    "rationale": "运输损伤需拍包裹、运单和受损部位并保留包装。寄修可凭维修单号或寄件物流单号查询签收、检测、维修或寄回状态。"
+  },
+  {
+    "id": "TA12",
+    "category": "near_no_answer",
+    "question": "退回专线租借光猫时，接收点没出回执，我们自己的库管扫描设备条码生成了交接记录。专线停用归还条款认可这张内部扫码记录充当交回凭证吗？",
+    "expectedClauseIds": [],
+    "rationale": "设备归还条款要求核对交接清单、序列号和电源附件，保留交回凭证，未规定客户内部扫码记录能否视为该凭证。"
+  },
+  {
+    "id": "TA13",
+    "category": "unrelated_no_answer",
+    "question": "我想在阳台上种甜罗勒，最近连续几天刮风。能帮我写三条给家里人看的浇水和摆放提醒吗？",
+    "expectedClauseIds": [],
+    "rationale": "这是阳台园艺请求，与企业售后政策无关。"
+  },
+  {
+    "id": "TA14",
+    "category": "answerable",
+    "question": "缩减测试预算时，我们想撤掉尚未分配实例的那笔新云主机订单，并在下个账期给现有的付费云主机降配。前一笔按什么比例退，后一个实例当前配置可以留到哪天，新价从哪一期起算？",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND",
+      "CLOUD-SUBSCRIPTION-DOWNGRADE"
+    ],
+    "rationale": "未分配资源的云服务器订单支持百分之百无理由退款。下周期降配时，当期配置与服务权益保留至到期，新规格和价格下一周期生效。"
+  },
+  {
+    "id": "TA15",
+    "category": "near_no_answer",
+    "question": "云服务续费同一个订单出现两笔流水，一笔入账，另一笔支付页面写着授权待确认。核对成重复扣款后，后面这笔待确认的支付授权会自动解除吗？",
+    "expectedClauseIds": [],
+    "rationale": "续费重复扣款条款规定提交续费订单号与两笔交易流水号，客服核对并通知结果，未规定预授权是否自动解除。"
+  },
+  {
+    "id": "TA16",
+    "category": "answerable",
+    "question": "搬办公室时旧专线已停，新专线的师傅还未进场，但仓库要求改上门时间。新施工要报什么单号、找谁确认，日期由什么决定？旧线租来的路由器和电源要怎么清点交回，还要留哪样凭证？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE",
+      "DEDICATED-DEVICE-RETURN"
+    ],
+    "rationale": "施工前可凭施工预约单号找客户经理改期，按施工排期和现场可进入时间确认。停用后按交接清单归还租借设备，核对设备序列号及电源附件，保留交回凭证。"
+  },
+  {
+    "id": "TA17",
+    "category": "near_no_answer",
+    "question": "开发套件开箱少了原装电源适配器，售后已核对型号和装箱单。原厂件要等，能否让售后先补一只电气规格相同的第三方适配器，下个月再换回原厂件？",
+    "expectedClauseIds": [],
+    "rationale": "缺件补发条款规定核对型号和装箱单后安排补发，未规定第三方同规格配件可临时代替原装件。"
+  },
+  {
+    "id": "TA18",
+    "category": "answerable",
+    "question": "同一批硬件里有两个问题。新拆的一套少了清单上的电源线，签收八个月的一套经初检怀疑是非人为硬件故障。第一套报缺件前怎么列明、售后根据什么补发？另一套要走免费换新需要什么工单和说明？",
+    "expectedClauseIds": [
+      "HARDWARE-MISSING-PARTS",
+      "HARDWARE-WARRANTY"
+    ],
+    "rationale": "开箱缺件应对照包装清单记录缺件，售后核对订单型号与装箱清单后安排补发。签收一年内出现非人为硬件故障且审核通过可免费换新，需提交更换工单并注明故障现象。"
+  },
+  {
+    "id": "TA19",
+    "category": "near_no_answer",
+    "question": "企业专线要迁到一间已有同运营商机柜的新机房。前租户刚退掉自己的业务，客户经理勘察时能直接把对方原来的接入端口分给我们这条线路吗？",
+    "expectedClauseIds": [],
+    "rationale": "迁址条款规定勘察新址并核对接入资源，未规定可将前租户曾使用的端口直接分配给迁入客户。"
+  },
+  {
+    "id": "TA20",
+    "category": "answerable",
+    "question": "凌晨那台企业云主机断了一段时间，我们已拿到实例号和告警恢复时间。申请中断服务额度前还要把哪个时间补齐？客服会根据哪两类材料确认是否符合额度补偿条件？",
+    "expectedClauseIds": [
+      "CLOUD-SLA-CREDIT"
+    ],
+    "rationale": "提交实例编号和中断起止时间，需要补中断开始时间。客服对照服务协议及监控记录确认是否符合补偿条件。"
+  },
+  {
+    "id": "TA21",
+    "category": "near_no_answer",
+    "question": "软件订阅关闭自动续订以后，这期还剩二十多天，原公司账号准备注销。能把这段已付使用时间挪到同集团另一个企业账号接着用吗？",
+    "expectedClauseIds": [],
+    "rationale": "关闭自动续订条款说明当前已付周期可用至到期并介绍手动续费，未规定跨企业账号转移剩余付费期。"
+  },
+  {
+    "id": "TA22",
+    "category": "answerable",
+    "question": "仓库核对整套智能硬件的退货资料时发现机身编号和箱贴编号不同。准备补拍资料，能先激活读设备信息吗，应该交哪几样记录？如果之后按整套退货办，订单里额外赠的支架该怎么退？",
+    "expectedClauseIds": [
+      "HARDWARE-SERIAL-MISMATCH",
+      "HARDWARE-GIFT-RETURN"
+    ],
+    "rationale": "机身和箱贴编号不符时应暂缓激活，拍摄机身和外包装的编号并提交订单号。整套符合退货条件时，随单领取的实物支架应一并寄回。"
+  },
+  {
+    "id": "TA23",
+    "category": "near_no_answer",
+    "question": "网管已经用有线电脑直连接入设备完成企业专线测速，并记下时间和结果，机房另有一条业务专线还在跑。测速核验要求测这条线时必须停掉另一路专线的业务吗？",
+    "expectedClauseIds": [],
+    "rationale": "测速核验条款要求有线终端直连接入设备测速，记录测试时间及结果，未要求同时暂停其他专线的业务。"
+  },
+  {
+    "id": "TA24",
+    "category": "answerable",
+    "question": "云平台这周要补两张后勤单。还没执行的云服务器迁移想换时间，找哪边、报哪个任务号？同一平台已付的软件订阅要开企业抬头电子发票，报销员需填什么信息？",
+    "expectedClauseIds": [
+      "CLOUD-MIGRATION-REBOOK",
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ],
+    "rationale": "凭迁移任务编号联系技术支持重新选择窗口。软件订阅付款成功后可申请电子发票，企业抬头需提交订单号、发票抬头、电子邮箱和纳税人识别号。"
+  },
+  {
+    "id": "TA25",
+    "category": "near_no_answer",
+    "question": "硬件签收时报了运输挤压，保留了外箱，照片也按要求提交了。客服刚在聊天里确认收到证据，这一步完成后政策允许我们当天处理掉外箱，还是得等工单出结论？",
+    "expectedClauseIds": [],
+    "rationale": "运输损伤条款要求保留包装，未规定客服收到证据后能否丢弃，也未规定保留截至哪个流程节点。"
+  },
+  {
+    "id": "TA26",
+    "category": "unrelated_no_answer",
+    "question": "给一次社区合唱排练设计三分钟热身流程，参与者大多是第一次唱合唱。",
+    "expectedClauseIds": [],
+    "rationale": "这是合唱活动设计，与企业售后政策无关。"
+  },
+  {
+    "id": "TA27",
+    "category": "answerable",
+    "question": "分部想给刚验收完工的专线降到基础带宽，地址照旧。如果降档审批没过，他们打算线上自助申请退款。客户经理办理降档要先核对哪些条件？项目已经完工后，能走哪类售后途径和处理时限？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH",
+      "DEDICATED-COMPLETED"
+    ],
+    "rationale": "同址变更签约带宽，客户经理先核对接入资源和合同变更条件。施工完工后不能线上自助退款，可提投诉或人工评估，由客户经理二十四小时内线下核实处理。"
+  },
+  {
+    "id": "TA28",
+    "category": "near_no_answer",
+    "question": "软件订阅公司的电子发票已经开出，但收票人邮箱填错了一位。只要把原发票转发到正确地址，政策还会要求重新交一次纳税人识别号吗？",
+    "expectedClauseIds": [],
+    "rationale": "电子发票条款规定初次申请的邮箱和企业抬头纳税人识别号等信息，未规定更正收件地址或重发原票时的材料要求。"
+  },
+  {
+    "id": "TA29",
+    "category": "answerable",
+    "question": "过保的硬件采集器打算送付费维修，采购想先做预算审批。维修报价在哪一步会给到我们，谁确认之后维修中心才开始安排修理？",
+    "expectedClauseIds": [
+      "HARDWARE-OUT-OF-WARRANTY"
+    ],
+    "rationale": "维修中心接收并检测设备后提供报价，客户确认报价后安排维修。"
+  },
+  {
+    "id": "TA30",
+    "category": "near_no_answer",
+    "question": "企业专线在原址升级了带宽，新速率中途生效。会计想让同一个账期按升级前、升级后两档资费分别开票，这种出账方式政策支持吗？",
+    "expectedClauseIds": [],
+    "rationale": "原址变更条款要求确认新速率、资费及生效时间，未规定跨速率账期可以分别开票。"
+  },
+  {
+    "id": "TA31",
+    "category": "answerable",
+    "question": "交班时要分发两张专线待办。今晚这条线彻底连不上，报修模板要填写什么？主管明天还要申请同一地址改套餐签约带宽，变更人员要查哪两项前提，再给回什么结果？",
+    "expectedClauseIds": [
+      "DEDICATED-OUTAGE-REPORT",
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ],
+    "rationale": "断网报修需要线路编号、故障开始时间和接入设备指示灯状态。同址变更签约带宽先核对接入资源和合同变更条件，再确认新速率、资费及生效时间。"
+  },
+  {
+    "id": "TA32",
+    "category": "near_no_answer",
+    "question": "智能硬件主商品和随单赠的桌面支架都已经按要求寄回。支架还能正常用，只是它自己的包装盒被退货快递压破了，这会让原本符合条件的主商品少退一笔吗？",
+    "expectedClauseIds": [],
+    "rationale": "套装退货条款说明应一并寄回随单实物赠品，未规定赠品外包装后续受损会影响主商品的退款金额。"
+  },
+  {
+    "id": "TA33",
+    "category": "answerable",
+    "question": "下单后控制台显示 PENDING_SHIP，运维也确认这张订购的云主机还没有创建实例。财务要记录能否全额申请、可以登记哪类工单，以及审批通过后款会退到哪里。",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND"
+    ],
+    "rationale": "尚未分配实例资源的云服务器支持全额无理由退款，可登记退款工单，审核通过后原路退回。"
+  },
+  {
+    "id": "TA34",
+    "category": "answerable",
+    "question": "一台设备在十一月一号付钱、十一月十二号才签收，第二年十月底发现疑似非人为硬件故障。申请质保换新时一年应该从哪个日期起算？工单里该写什么，审核通过后如何换新？",
+    "expectedClauseIds": [
+      "HARDWARE-WARRANTY"
+    ],
+    "rationale": "质保自签收之日起一年，应在换新工单注明故障现象。经人工审核确认期限和非人为故障后，免费更换全新设备。"
+  },
+  {
+    "id": "TA35",
+    "category": "unrelated_no_answer",
+    "question": "小组在排练一段关于候鸟的广播剧。帮我把三个人说完台词之后一起鼓掌的舞台提示写简洁一点。",
+    "expectedClauseIds": [],
+    "rationale": "这是广播剧舞台提示写作，与企业售后政策无关。"
+  },
+  {
+    "id": "TA36",
+    "category": "answerable",
+    "question": "给已付款的软件订阅报销，表格上已有订阅订单号和公司的发票抬头。我还没填公司税号或收件邮箱。这两项是否都要交，申请电子发票的金额以哪一笔为准？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ],
+    "rationale": "付款成功的订阅可申请实际已支付金额对应的电子发票，须提交订单号、发票抬头、电子邮箱，企业抬头还须提供纳税人识别号。"
+  }
+]

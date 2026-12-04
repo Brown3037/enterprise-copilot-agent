@@ -21,7 +21,7 @@ class PolicyQuestionCoverageTest {
             改期后是否能沿用当前项目验证码 | 当前项目验证码发送到手机。改期后可以沿用联系人信息。 | 改期后可以沿用当前项目验证码。
             """)
     void requiresAnExplicitDecisionOnTheSameObject(String question, String related, String supported) {
-        var conditions = PolicyQuestionCoverage.requested(KnowledgeBaseService.normalize(question));
+        var conditions = PolicyQuestionCoverage.requested(KnowledgeBaseService.normalize(question), List.of());
         assertThat(conditions).isNotEmpty();
         assertThat(PolicyEvidenceCheck.supportedEvidence(List.of(conditions), List.of(hit(related)))).isEmpty();
         assertThat(PolicyEvidenceCheck.supportedEvidence(List.of(conditions), List.of(hit(supported))))
@@ -30,7 +30,7 @@ class PolicyQuestionCoverageTest {
 
     @Test
     void keepsTheStatedBackgroundSeparateFromTheInquiry() {
-        assertThat(PolicyQuestionCoverage.requested("我已经撤回旧申请，重新申请需要准备哪些资料")).isEmpty();
+        assertThat(PolicyQuestionCoverage.requested("我已经撤回旧申请，重新申请需要准备哪些资料", List.of())).isEmpty();
     }
 
     @Test
@@ -39,6 +39,16 @@ class PolicyQuestionCoverageTest {
         assertThat(requirements).isNotEmpty();
         assertThat(PolicyEvidenceCheck.supportedEvidence(requirements,
                 List.of(hit("售后需要核对是否允许合并两条线路的验收凭证。")))).isEmpty();
+    }
+
+    @Test
+    void checksAnAdditionalAlterationAlongsideAKnownRequirement() {
+        var requirements = PolicyEvidenceCheck.requestedConditions("补发需要多久，能否委托同事接收补发件");
+        var deliveryOnly = hit("缺件确认后，售后会在两天内补发。");
+        var deliveryAndDelegation = hit("缺件确认后，售后会在两天内补发。可以委托同事接收补发件。");
+        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(deliveryOnly))).isEmpty();
+        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(deliveryAndDelegation)))
+                .containsExactly(deliveryAndDelegation);
     }
 
     private static PolicyHit hit(String content) {

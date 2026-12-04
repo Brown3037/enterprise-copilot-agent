@@ -46,6 +46,9 @@ public class KnowledgeBaseService {
             Pattern.CASE_INSENSITIVE);
     private static final Pattern QUANTITY = Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*(天|日|年|小时|GB|%)");
     private static final Pattern QUERY_PARTS = Pattern.compile("[,，。.!?！？;；:：\\n\\r]+");
+    private static final Pattern QUERY_SENTENCES = Pattern.compile("[。.!?！？;；\\n\\r]+");
+    private static final Pattern LEADING_ENTITY = Pattern.compile(
+            "^([\\p{L}\\p{N}-]{1,12}?(?:仓库?|站点|园区|机房|门店|办公室|项目|订单|线路|专线|套件|设备|实例))");
     private static final Pattern HARDWARE_ORDER_DETAILS = Pattern.compile("签收|外包装|物流|装箱|激活绑定");
     private static final Pattern RENEWAL_BILLING_DETAILS = Pattern.compile("对账|账单|扣款|入账|(?:支付|交易)流水");
     private static final String RESCHEDULING =
@@ -64,7 +67,7 @@ public class KnowledgeBaseService {
             List.of("质保", "故障", "换新"));
     private static final List<String> POLICY_TOPICS = List.of(
             "政策", "质保", "保修", "售后", "无理由",
-            "自动续订", "自动续费", "降配", "重复扣款", "迁移预约", "快照", "额度补偿", "发票",
+            "自动续订", "自动续费", "降配", "重复扣款", "迁移预约", "快照", "额度补偿", "服务额度", "发票",
             "无法开机", "无法启动", "运输损伤", "缺少配件", "缺配件", "赠品", "序列号不符", "寄修", "过保",
             "施工改期", "施工预约", "迁址", "断网", "报障", "测速", "签约带宽", "归还设备", "设备归还");
     private static final List<PolicyTopic> TOPIC_ALIASES = List.of(
@@ -120,10 +123,46 @@ public class KnowledgeBaseService {
                     "投诉|人工评估|COMPLAINT|自助退款"),
             new PolicyTopic(ProductFamily.DEDICATED, "带宽|签约速率|接入资源|合同变更条件|提速|降速",
                     "原(?:办公|服务)?地址|原址|同一(?:服务|办公)?地址|原地|同址",
-                    "提高|降低|提升|升降|上调|下调|提速|降速|调整|变更|修改|升档|降档"),
+                    "提高|降低|提升|升降|上调|下调|调高|调低|调大|调小|提速|降速|调整|变更|修改|升档|降档"),
             new PolicyTopic(ProductFamily.DEDICATED, "归还|交回|交还|退还|返还",
                     "租借|租用|租赁|运营方|光猫|路由器|交回凭证",
                     "停用|终止|销户|交接清单|归还(?:设备|凭证)"));
+
+    // A weak whole-question match can still contain two concrete policy requests. These expressions
+    // identify the subject and operation of each request independently of the other clause.
+    private static final List<PolicyTopic> FOCUSED_NEED_ALIASES = List.of(
+            new PolicyTopic(ProductFamily.CLOUD,
+                    "已开通|开通后|开通了|已经发货|已发货|用量|流量|\\d+(?:\\.\\d+)?\\s*GB",
+                    "退款|退费|全退|(?:现在|想|准备|申请)退(?:掉|订)?"),
+            new PolicyTopic(ProductFamily.CLOUD,
+                    "降配|降档|降(?:到|至|成|为)?(?:更低|较低|低|下)?[一两]?档|下调(?:配置|规格)",
+                    "规格|配置|套餐|价格|周期|到期|降档|降[一两]档"),
+            new PolicyTopic(ProductFamily.CLOUD, "服务额度|额度(?:补偿|申诉|核对)|服务抵扣",
+                    "中断|宕机|不可用|停过|掉线|恢复|实例(?:编号|标识|ID)|(?:生产|业务)实例|监控"),
+            new PolicyTopic(ProductFamily.HARDWARE,
+                    "箱贴|箱标|外箱(?:标签|编号)|外包装标签",
+                    "机身|设备本体", "序列号|编号|尾号|尾数|(?:末|最后)[几两三四\\d]+位"),
+            new PolicyTopic(ProductFamily.HARDWARE, "运输|收货|到货|签收|外(?:包装|箱)",
+                    "挤压|撞(?:痕|伤|坏)|受撞|压坏|被压|受潮|损伤|受损|擦伤|擦痕|破损"),
+            new PolicyTopic(ProductFamily.HARDWARE, "赠品|随(?:单|订单)(?:领取|领到|领的|赠送)|下单赠送",
+                    "退货|退回|寄回|退换", "主商品|主设备|主件|整套|随订单|随单"),
+            new PolicyTopic(ProductFamily.DEDICATED, "归还|交回|交还|退还|返还",
+                    "租借|租用|租赁|借来的|运营方|光猫|路由器", "停用|终止|销户|交接清单"),
+            new PolicyTopic(ProductFamily.DEDICATED,
+                    "断网|断线|掉线|全断|中断|失联|(?:无法|不能)(?:联网|连网|上网)|连不上网|上不了网",
+                    "报修|报障|排查|线路编号|指示灯|告警灯|故障开始时间"),
+            new PolicyTopic(ProductFamily.DEDICATED,
+                    "测速|复测|重测|网速|专线速度|实测(?:速率|速度)|实际速率|签约带宽",
+                    "复核|核验|有线|直连|补测|终端|测试(?:时间|结果|环境)|(?:怎样|怎么|如何)连"),
+            new PolicyTopic(ProductFamily.DEDICATED, "完工|施工完成|已完成|COMPLETED",
+                    "售后(?:处理|途径|渠道)|线上(?:退款|退费)|自助(?:退款|退费)|投诉|人工评估|COMPLAINT"),
+            new PolicyTopic(ProductFamily.DEDICATED, "施工|安装|新装|加装",
+                    "上门|进场|施工预约|施工排期", INSTALLATION_RESCHEDULING
+                            + "|(?:上门|施工)(?:日|时间|日期|时段|窗口)[^。;?!，,]{0,8}(?:改|挪|换)"));
+    private static final List<PolicyTopic> DISTINCT_TOPICS = Stream.of(TOPIC_ALIASES, SUPPLEMENTAL_TOPIC_ALIASES,
+            DISTINCT_NEED_ALIASES).flatMap(List::stream).toList();
+    private static final List<PolicyTopic> ALL_NEED_TOPICS = Stream.concat(DISTINCT_TOPICS.stream(),
+            FOCUSED_NEED_ALIASES.stream()).toList();
 
     private final PolicyCorpus corpus;
     private final BizOrderMapper orders;
@@ -253,7 +292,13 @@ public class KnowledgeBaseService {
         }
         List<PolicyHit> hits = retrieveRankedPolicies(query, queryFeatures, snapshot.documents(), scopedFamilies,
                 families, similarity);
-        return coverDistinctNeeds(query, queryFeatures, snapshot.documents(), scopedFamilies, similarity, hits);
+        hits = coverDistinctNeeds(query, queryFeatures, snapshot.documents(), scopedFamilies, similarity, hits,
+                DISTINCT_TOPICS, false);
+        if (hits.size() == RESULT_LIMIT) {
+            return hits;
+        }
+        return coverDistinctNeeds(query, queryFeatures, snapshot.documents(), scopedFamilies, similarity, hits,
+                ALL_NEED_TOPICS, true);
     }
 
     private static List<PolicyHit> retrieveRankedPolicies(String query, Features queryFeatures, List<Document> documents,
@@ -296,14 +341,14 @@ public class KnowledgeBaseService {
 
     private static List<PolicyHit> coverDistinctNeeds(String query, Features features, List<Document> documents,
                                                       Set<ProductFamily> scope, Map<String, Double> similarity,
-                                                      List<PolicyHit> hits) {
-        List<PolicyTopic> topics = matchedTopics(Stream.of(TOPIC_ALIASES, SUPPLEMENTAL_TOPIC_ALIASES, DISTINCT_NEED_ALIASES)
-                .flatMap(List::stream), query, scope);
+                                                      List<PolicyHit> hits, List<PolicyTopic> candidates,
+                                                      boolean prioritizeUniqueNeeds) {
+        List<PolicyTopic> topics = matchedTopics(candidates.stream(), query, scope);
         if (topics.size() < 2) {
             return hits;
         }
 
-        Map<Set<String>, Set<Features>> needs = distinctNeeds(query, documents, topics);
+        Map<Set<String>, Set<Features>> needs = distinctNeeds(query, documents, topics, prioritizeUniqueNeeds);
         if (needs.size() < RESULT_LIMIT
                 || (hits.size() == RESULT_LIMIT && coversTwoNeeds(hits.get(0), hits.get(1), needs.keySet()))) {
             return hits;
@@ -312,7 +357,7 @@ public class KnowledgeBaseService {
         List<PolicyHit> alternatives = topPolicies(documents.stream()
                 .filter(doc -> needs.keySet().stream().anyMatch(clauses -> clauses.contains(clauseId(doc.getMetadata()))))
                 .map(doc -> new RankedPolicy(doc, bestTopicScore(features, doc,
-                        similarity.getOrDefault(doc.getId(), 0.0), needs))), documents.size());
+                        similarity.getOrDefault(doc.getId(), 0.0), needs, prioritizeUniqueNeeds))), documents.size());
         Map<String, PolicyHit> ranked = new LinkedHashMap<>();
         Stream.concat(hits.stream(), alternatives.stream())
                 .forEach(hit -> ranked.putIfAbsent(clauseId(hit.metadata()), hit));
@@ -327,17 +372,26 @@ public class KnowledgeBaseService {
     }
 
     private static Map<Set<String>, Set<Features>> distinctNeeds(String query, List<Document> documents,
-                                                                 List<PolicyTopic> topics) {
+                                                                List<PolicyTopic> topics, boolean requireLocalSpan) {
         List<String> parts = QUERY_PARTS.splitAsStream(query).map(String::strip)
                 .filter(part -> !part.isEmpty()).toList();
+        List<String> sentences = requireLocalSpan ? QUERY_SENTENCES.splitAsStream(query).map(String::strip).toList()
+                : List.of();
         Map<Set<String>, Set<Features>> needs = new LinkedHashMap<>();
         for (PolicyTopic topic : topics) {
             Set<String> clauses = documents.stream()
                     .filter(doc -> matchesTopic(doc.getMetadata(), doc.getText(), topic))
                     .map(doc -> clauseId(doc.getMetadata())).collect(Collectors.toUnmodifiableSet());
             if (!clauses.isEmpty()) {
+                List<Features> spans = topicSpans(parts, topic);
+                if (requireLocalSpan && spans.isEmpty()) {
+                    spans = topicSpansByEntity(sentences, topic);
+                    if (spans.isEmpty()) {
+                        continue;
+                    }
+                }
                 // Aliases that match the same policy clauses describe a single need.
-                needs.computeIfAbsent(clauses, ignored -> new LinkedHashSet<>()).addAll(topicSpans(parts, topic));
+                needs.computeIfAbsent(clauses, ignored -> new LinkedHashSet<>()).addAll(spans);
             }
         }
         return needs;
@@ -361,13 +415,36 @@ public class KnowledgeBaseService {
         return spans;
     }
 
+    private static List<Features> topicSpansByEntity(List<String> sentences, PolicyTopic topic) {
+        var previousByEntity = new HashMap<String, String>();
+        var spans = new ArrayList<Features>();
+        for (String sentence : sentences) {
+            var entity = LEADING_ENTITY.matcher(sentence);
+            if (!entity.find()) {
+                continue;
+            }
+            // Two sentences about the same labeled order or site may separate the facts from the request.
+            String previous = previousByEntity.put(entity.group(1), sentence);
+            if (previous != null) {
+                String span = previous + " " + sentence;
+                if (topic.matches(span)) {
+                    spans.add(Features.from(span));
+                }
+            }
+        }
+        return spans;
+    }
+
     private static double bestTopicScore(Features query, Document doc, double cosine,
-                                         Map<Set<String>, Set<Features>> needs) {
+                                         Map<Set<String>, Set<Features>> needs, boolean prioritizeUniqueNeeds) {
         String clause = clauseId(doc.getMetadata());
+        // A unique match of subject and operation can survive weak vector or bigram overlap
+        // across a long question. It still needs a second distinct policy match and the evidence check.
+        double minimumScore = prioritizeUniqueNeeds && needs.containsKey(Set.of(clause)) ? CONFIDENCE_THRESHOLD : 0.0;
         return needs.entrySet().stream().filter(need -> need.getKey().contains(clause))
                 .flatMap(need -> need.getValue().stream())
                 .mapToDouble(span -> topicScore(span, doc, cosine))
-                .reduce(topicScore(query, doc, cosine), Math::max);
+                .reduce(Math.max(minimumScore, topicScore(query, doc, cosine)), Math::max);
     }
 
     private static boolean coversTwoNeeds(PolicyHit first, PolicyHit second, Set<Set<String>> needs) {
