@@ -52,6 +52,21 @@ class PolicyEvidenceCheckTest {
             询问到期承诺与动作 | 财务准备写成24小时内到账。这24小时对应什么售后动作，由谁做？ | 投诉工单由客户经理在48小时内线下核实处理。 | 投诉工单由客户经理在24 小时内线下核实处理。
             询问未报数字的时限 | 这项时限对应什么售后动作，由谁做？ | 工单处理完成后会联系客户。 | 投诉工单由客户经理在24小时内线下核实处理。
             询问真实到账与承诺 | 这笔款最迟多久能到账？这24小时对应什么步骤，谁负责？ | 投诉工单由客户经理在24小时内线下核实处理。 | 财务人员在审核通过后24小时内完成打款，信用卡退款审核通过后24小时内到账。
+            换新批次是单独条件 | 售后同意换货。能自己指定替换设备的出厂批次吗？ | 工厂备货可指定生产批次。售后换货提供全新设备。 | 换货不得指定替换设备的生产批号。
+            冻结其他订单与当前核对不同 | 这笔续费还在重复扣款核对中。会把其他续费订单也暂停扣款吗？ | 核对两笔交易流水并通知结果。 | 重复扣款核对期间，其他续费订单不允许暂停扣款。
+            同一投诉的多张工单 | 同一事项提交了两张投诉工单，售后可以合并处理吗？ | 投诉工单可合并整理附件。 | 重复的投诉工单可以合并为一张处理。
+            平台异常流量的计入口径 | 总流量含平台故障触发的请求。按退款条件核对用量时，这部分允许剔除吗？ | 流量消耗低于10GB可以全额退款。 | 厂商故障触发的流量不计入全额退款用量。
+            硬件检测是否擦除数据 | 故障设备送到售后检测时，会清空设备的本地数据吗？ | 送检前需要备份本地数据。 | 设备检测期间不会清除本地数据。
+            退费余额的适用产品 | 云服务器的余期已经折成账户余额。这笔余额可以抵扣软件订阅费吗？ | 仅支持折算剩余天数转入账户余额。 | 退款余额可以用于抵扣软件订阅费。
+            补发和停工损失是不同承诺 | 已确认硬件缺件要补发。可以按生产停工时长补偿吗？ | 核对装箱单后安排缺件补发。 | 因补发配件造成的损失允许按停工工时赔偿。
+            改期是否沿用原人员 | 施工改期后，还能保留原班组吗？ | 新上门时间由施工排期和现场可进入时间确定。 | 施工预约改期后，可以保留原施工班组。
+            已付金额与是否拆票 | 支付一笔软件订阅费后，可以分别开两张电子发票吗？ | 可申请与已支付金额对应的电子发票。 | 软件订阅允许拆分开具不同抬头的电子发票。
+            赠品包装的约束不继承主设备 | 退货时赠品开封了，政策是否要求赠品保持原封？ | 退货时赠品需和外包装完好的主商品一起寄回。 | 退货时赠品无需保持原封。
+            停流等待时长不是单次测速时长 | 已按专线要求有线直连。关闭其他业务流量后要等多久才可以开始测速？ | 关闭其他业务流量后单次测速持续30秒。 | 关闭其他业务流量后等待至少30秒再测速。
+            额度资格是否合并中断区间 | 我们按两次中断申请服务额度，可以把两次累计时长吗？ | 客服对照服务协议和监控记录核对中断起止时间。 | 申请服务额度时可以合并累计多次中断时长。
+            寄修状态不能证明支持到店自取 | 维修已完成没寄出，能去维修点前台直接取回设备吗？ | 可凭维修单号查询是否寄回。 | 维修完成后，可以到维修点前台自提。
+            归还与送修的出厂设置要求 | 交回停用专线的租借路由器之前，政策要求恢复出厂设置吗？ | 归还设备需要核对附件，送修前必须恢复出厂设置。 | 设备归还前，请先恢复出厂设置。
+            到期日前与具体截止钟点 | 关掉自动续费后，手动续订最迟是到期日十八点前还是二十四点前？ | 可以在到期前手动续费。 | 手动续订截止到期当日18:00。
             """)
     void requiresEvidenceForTheSpecificCondition(String scenario, String question, String related, String explicit) {
         var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
@@ -69,5 +84,14 @@ class PolicyEvidenceCheckTest {
         var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
         var excerpt = new PolicyHit("提供线路编号、故障开始时间和接入设备指示灯状态报修。", 0.9, Map.of());
         assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(excerpt))).containsExactly(excerpt);
+    }
+
+    @Test
+    void doesNotTreatAConditionPendingConfirmationAsAnExplicitPolicyDecision() {
+        var question = "申请换货时能指定设备的生产批号吗？";
+        var requirements = PolicyEvidenceCheck.requestedConditions(KnowledgeBaseService.normalize(question));
+        var related = new PolicyHit("售后换货需核对是否可以指定设备的生产批号。", 0.9, Map.of());
+        assertThat(requirements).isNotEmpty();
+        assertThat(PolicyEvidenceCheck.supportedEvidence(requirements, List.of(related))).isEmpty();
     }
 }

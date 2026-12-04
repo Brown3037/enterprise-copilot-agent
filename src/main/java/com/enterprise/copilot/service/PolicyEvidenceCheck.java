@@ -303,13 +303,13 @@ final class PolicyEvidenceCheck {
     static List<List<Condition>> requestedConditions(String normalizedQuestion) {
         String[] parts = QUESTION_PARTS.split(normalizedQuestion);
         return IntStream.range(0, parts.length)
-                .mapToObj(index -> requestedPart(parts, index))
-                .map(PolicyEvidenceCheck::conditionsForPart)
+                .mapToObj(index -> conditionsForPart(requestedPart(parts, index), index == 0 ? "" : parts[index - 1]))
                 .filter(conditions -> !conditions.isEmpty()).toList();
     }
 
-    private static List<Condition> conditionsForPart(String part) {
-        var conditions = CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).toList();
+    private static List<Condition> conditionsForPart(String part, String precedingPart) {
+        var conditions = new ArrayList<>(PolicyConditionCoverage.requested(part, precedingPart));
+        CONDITIONS.stream().filter(condition -> condition.request().matcher(part).find()).forEach(conditions::add);
         if (!ASKS_WHAT_DURATION_MEANS.matcher(part).find()) {
             return conditions;
         }
@@ -319,13 +319,12 @@ final class PolicyEvidenceCheck {
                 + "\\s*(?:个)?\\s*" + Pattern.quote(reference.group(2))
                 : DURATION;
         String evidence = duration + STATED_ACTION_DEADLINE;
-        var requested = new ArrayList<>(conditions);
         if (ASKS_WHO_OWNS_DEADLINE.matcher(part).find()) {
-            requested.add(new Condition(ASKS_WHO_OWNS_DEADLINE, Pattern.compile(near(DEADLINE_OWNER, evidence, NAMED_DETAIL_GAP))));
+            conditions.add(new Condition(ASKS_WHO_OWNS_DEADLINE, Pattern.compile(near(DEADLINE_OWNER, evidence, NAMED_DETAIL_GAP))));
         } else {
-            requested.add(new Condition(ASKS_WHAT_DURATION_MEANS, Pattern.compile(evidence)));
+            conditions.add(new Condition(ASKS_WHAT_DURATION_MEANS, Pattern.compile(evidence)));
         }
-        return requested;
+        return conditions;
     }
 
     private static String requestedPart(String[] parts, int index) {

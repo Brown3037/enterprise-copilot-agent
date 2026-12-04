@@ -1,0 +1,298 @@
+[
+  {
+    "id": "F501",
+    "category": "answerable",
+    "question": "采购一次清两张有售后动作的采购单：一张是下单后还没分到实例的云服务器，主管要取消；另一张是已付清的软件订阅，要开企业抬头的电子发票。云服务器的钱办完审核会退到哪里？发票资料已有订单号、抬头和邮箱，另外还缺哪个识别字段？",
+    "expectedClauseIds": [
+      "CLOUD-PENDING-REFUND",
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ],
+    "rationale": "未分配实例订单的退款在审核通过后原路退回。软件订阅的企业抬头电子发票还要提供纳税人识别号。"
+  },
+  {
+    "id": "F502",
+    "category": "near_no_answer",
+    "question": "智能硬件包裹受潮，售后让拍包裹、运单和进水位置。共享的材料里不想露出完整的收件地址，运单编号会保留。政策有没有规定遮住运单上的收件地址就不能拿来核验运输损伤？",
+    "expectedClauseIds": [],
+    "rationale": "运输损伤条款要求拍摄运单等材料，并结合签收记录及照片核验，未规定运单照片能否遮挡地址或遮挡后的处理。"
+  },
+  {
+    "id": "F503",
+    "category": "answerable",
+    "question": "两条已完工的企业专线要走不同售后。甲线订单显示 COMPLETED，我们想对交付争议提交人工评估；乙线凌晨突然断网，值班人员要报障。甲的工单归谁、承诺的时限是什么？乙的故障记录里应填开始时间还是只填恢复时间？",
+    "expectedClauseIds": [
+      "DEDICATED-COMPLETED",
+      "DEDICATED-OUTAGE-REPORT"
+    ],
+    "rationale": "完工专线可提交人工评估，由客户经理在 24 小时内线下核实处理。报障需提供故障开始时间。"
+  },
+  {
+    "id": "F504",
+    "category": "near_no_answer",
+    "question": "未分配实例的云服务器已提交退款工单，钱还没有退回来。项目这两天又恢复了。如果我们反悔不取消采购，政策允许在款项退回前撤回这张退款工单、让订单继续走开通吗？",
+    "expectedClauseIds": [],
+    "rationale": "未开通退款条款说明可以登记退款工单并在审核后原路退回，未规定工单的撤回和恢复开通流程。"
+  },
+  {
+    "id": "F505",
+    "category": "answerable",
+    "question": "新到的一台智能硬件第一次通电没有反应，正要录故障视频，又发现机身序列号与外箱标签不同。接线排查应先检查什么？两个编号怎么留证，机器能先交给部署组做激活吗？",
+    "expectedClauseIds": [
+      "HARDWARE-DEAD-ON-ARRIVAL",
+      "HARDWARE-SERIAL-MISMATCH"
+    ],
+    "rationale": "首次通电无法启动时先查原装电源和连接状态。发现序列号不一致应拍摄两处编号并暂缓激活。"
+  },
+  {
+    "id": "F506",
+    "category": "near_no_answer",
+    "question": "企业专线完工后的投诉已转到客户经理，条款说在 24 小时内线下核实。物业说验收联系人今天不在，售后政策有没有写现场核实单必须投诉人亲自签，或者能由值班人员代签？",
+    "expectedClauseIds": [],
+    "rationale": "完工后投诉条款规定由客户经理限时线下核实处理，未规定现场核实单的签署人或代签资格。"
+  },
+  {
+    "id": "F507",
+    "category": "answerable",
+    "question": "云服务器迁移窗口已经开始执行，群里有人建议直接重选预约。我们用于恢复的旧快照现在也超过了保留期。迁移和恢复这两件事分别要谁先查什么，才能知道接下来怎么办？",
+    "expectedClauseIds": [
+      "CLOUD-MIGRATION-REBOOK",
+      "CLOUD-SNAPSHOT-RECOVERY"
+    ],
+    "rationale": "迁移已开始时由技术支持核对任务状态，再指导后续。快照过期后由技术支持确认是否有可用备份。"
+  },
+  {
+    "id": "F508",
+    "category": "answerable",
+    "question": "实验室有两台智能硬件：一台物流签收三天，外包装完整且未激活，买重了想退；另一台早已过保，刚确认维修中心检测后发来的报价。两台该分别走哪种售后，现在第二台到了可以安排维修的环节了吗？",
+    "expectedClauseIds": [
+      "HARDWARE-RETURN",
+      "HARDWARE-OUT-OF-WARRANTY"
+    ],
+    "rationale": "第一台满足七天无理由退货的条件，签收及状态要人工核验。过保付费维修在检测报价且客户确认后安排。"
+  },
+  {
+    "id": "F509",
+    "category": "answerable",
+    "question": "租约到期后有两条已开通的企业专线要处理：演示线会迁到新楼，仓库线已经办停用，后者留着运营方租借的路由器。演示线第一次联系客户经理要报哪两项，仓库交回路由器后要留下什么？",
+    "expectedClauseIds": [
+      "DEDICATED-ADDRESS-RELOCATION",
+      "DEDICATED-DEVICE-RETURN"
+    ],
+    "rationale": "已开通专线迁址需提供线路编号和新地址。停用专线的租借设备归还后应保留交回凭证。"
+  },
+  {
+    "id": "F510",
+    "category": "near_no_answer",
+    "question": "现在的软件订阅关掉了自动续订，采购准备到期前手动续费。新项目需要多空出三天，手动续上的那个周期可以指定从本期到期后的第三天才开始计费和提供服务吗？",
+    "expectedClauseIds": [],
+    "rationale": "关闭自动续订条款允许到期前手动续费，未规定手动续费能否自定义下期起始日或延迟计费。"
+  },
+  {
+    "id": "F511",
+    "category": "near_no_answer",
+    "question": "收货时发现智能硬件机身序列号和外箱标签不一致，两处照片已经提交，售后说先别激活。为了不耽误实验，能否在售后核实期间先自己刷写固件，等号码查清再激活？政策允许这么做吗？",
+    "expectedClauseIds": [],
+    "rationale": "序列号不符条款规定暂缓激活和保留证据，但未规定核实期间能否自行刷写固件。"
+  },
+  {
+    "id": "F512",
+    "category": "unrelated_no_answer",
+    "question": "这次企业专线项目要把结项纸质报告装成活页册。行政想找做装订的门店，园区附近哪家今天还接当日出件？",
+    "expectedClauseIds": [],
+    "rationale": "问题是装订门店和营业服务，与企业专线售后条款无关。"
+  },
+  {
+    "id": "F513",
+    "category": "answerable",
+    "question": "监控表里云服务器有三个时刻：第一次不可访问、人工确认告警、业务恢复。实例编号已经登记。申请中断服务额度的时候，只写发现中断的那个时刻够吗？按政策还要怎么把这段故障时间说明白？",
+    "expectedClauseIds": [
+      "CLOUD-SLA-CREDIT"
+    ],
+    "rationale": "中断服务额度申诉需要实例编号和中断起止时间，单独提供故障发现时刻未覆盖完整时间要求。"
+  },
+  {
+    "id": "F514",
+    "category": "answerable",
+    "question": "仓库拆一箱智能硬件时遇到两件事：外箱角被挤压，机身边缘也有运输擦伤；标准电源线则没装进来。缺线是按哪份清单登记，售后会查什么后补发？运输擦伤那头需要拍哪些地方？",
+    "expectedClauseIds": [
+      "HARDWARE-MISSING-PARTS",
+      "HARDWARE-SHIPPING-DAMAGE"
+    ],
+    "rationale": "缺件用包装清单记录，售后核对订单型号和装箱清单后补发。运输损伤则记录包裹、运单和受损部位。"
+  },
+  {
+    "id": "F515",
+    "category": "answerable",
+    "question": "新增企业专线已经约好施工，线材昨天由物流送进仓库了，但施工人员还没进现场。物业临时要求改上门日期，条款里的进场判断看的是人员还是这批线材？持施工预约单号应找谁协调？",
+    "expectedClauseIds": [
+      "DEDICATED-PREINSTALL-RESCHEDULE"
+    ],
+    "rationale": "施工前改期以施工人员是否进场为条件，人员未进场时可持施工预约单号联系客户经理。"
+  },
+  {
+    "id": "F516",
+    "category": "unrelated_no_answer",
+    "question": "线上培训会演示刚买的云服务器，培训结束要把这场交流录入公司年度学习档案。签到表上的活动类别是填部门培训还是客户交流？",
+    "expectedClauseIds": [],
+    "rationale": "所问是公司培训档案的分类规则，与云服务器售后无关。"
+  },
+  {
+    "id": "F517",
+    "category": "near_no_answer",
+    "question": "云服务器迁移预约还没开始，可以找技术支持重约；原时段的目标机房已经做了资源预留。如果我们把窗口延后一周，售后条款能保证那批预留资源一直给这个迁移任务留到新窗口吗？",
+    "expectedClauseIds": [],
+    "rationale": "迁移预约条款允许未开始时重新选择窗口，未承诺改期后继续保留目标机房资源。"
+  },
+  {
+    "id": "F518",
+    "category": "near_no_answer",
+    "question": "智能硬件开箱少了标准适配器，售后已核实装箱清单，说会补发。上线来不及等，我们想先自己在本地买一个代用件。售后政策允许把这笔临时采购凭发票报销吗？",
+    "expectedClauseIds": [],
+    "rationale": "缺件规则只规定核实和补发，未规定先行购买代用品的报销。"
+  },
+  {
+    "id": "F519",
+    "category": "near_no_answer",
+    "question": "企业专线凌晨断网，值班同事填了故障开始时间和设备灯状态去报障。运维还没排查，线路自己恢复了，政策允许我们撤掉已登记的报障单吗，还是只能等运维把它关闭？",
+    "expectedClauseIds": [],
+    "rationale": "断网报障条款说明所需信息和排查对象，未规定自行恢复后的撤单或关单规则。"
+  },
+  {
+    "id": "F520",
+    "category": "answerable",
+    "question": "财务同一天要处理两张单：一笔云服务续费同一个订单被扣了两次；另一笔是正在用的企业软件订阅想从下期降配。核对重复扣款要给客服几笔支付流水号，降配申请提交后本期已买的服务权益会先缩减吗？",
+    "expectedClauseIds": [
+      "CLOUD-RENEWAL-DUPLICATE-CHARGE",
+      "CLOUD-SUBSCRIPTION-DOWNGRADE"
+    ],
+    "rationale": "重复扣款需提供两笔支付交易流水号。已生效订阅降配时，当期配置和权益保留至到期。"
+  },
+  {
+    "id": "F521",
+    "category": "answerable",
+    "question": "一台智能硬件收货快满一年，后来出现故障，售后已认定不是人为原因。项目组按首启故障的模板写了「检测后继续等处理」，可是这次走的确实是质保换新。符合这一条时会换全新设备吗，换货工单应补记什么？",
+    "expectedClauseIds": [
+      "HARDWARE-WARRANTY"
+    ],
+    "rationale": "签收一年内非人为硬件故障经售后审核可免费更换全新设备，EXCHANGE 工单要注明故障现象。"
+  },
+  {
+    "id": "F522",
+    "category": "answerable",
+    "question": "企业专线能连网但速度一直低。有线直连的测速记录已发给客服，经理想把其中「客服复核依据」一栏填成只有测速结果。按条款，客服会把这次测速结合哪些合同、现场或线路信息复核？",
+    "expectedClauseIds": [
+      "DEDICATED-SPEED-TEST"
+    ],
+    "rationale": "客服结合签约速率、测试环境及线路指标复核测速问题。"
+  },
+  {
+    "id": "F523",
+    "category": "near_no_answer",
+    "question": "值班准备使用仍在保留期且可用的云服务器快照恢复磁盘。如果恢复进行中遇到业务告警需要暂停，售后政策说能从暂停的进度续跑，还是只能从头再发起一次？",
+    "expectedClauseIds": [],
+    "rationale": "快照恢复条款说明快照的核对和可用性条件，未规定恢复过程能否暂停以及恢复进度的续跑方式。"
+  },
+  {
+    "id": "F524",
+    "category": "near_no_answer",
+    "question": "这台过保的智能硬件送检后，维修中心已经给了付费维修报价。我们自己有技术人员会装。售后政策允许拒绝维修报价但只向维修中心购买检测后定下的那个更换部件吗？",
+    "expectedClauseIds": [],
+    "rationale": "过保规则只说明付费维修的检测、报价和确认顺序，未涉及拒绝整机维修后向维修中心零购部件。"
+  },
+  {
+    "id": "F525",
+    "category": "near_no_answer",
+    "question": "园区有两条企业专线都要做带宽测速核验，有线接入都准备好了。售后条款允许在同一台双网口的电脑上同时测两条线，还是要求两条线路分开测速？",
+    "expectedClauseIds": [],
+    "rationale": "带宽测速条款规定有线终端直连接入设备和记录要求，未规定双线路测速的并行或隔离要求。"
+  },
+  {
+    "id": "F526",
+    "category": "answerable",
+    "question": "更新软件订阅的运营交接文档时，有同事把「关闭自动续订」写成「下个周期继续系统扣款，同时马上停掉当前服务」。不考虑另外的人工续费，按售后政策，这两处分别应该怎么改？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-AUTORENEW"
+    ],
+    "rationale": "关闭自动续订后下一周期不再自动扣款，当前已付款周期可以继续使用至到期。"
+  },
+  {
+    "id": "F527",
+    "category": "answerable",
+    "question": "智能硬件套装已经符合整套退货条件。两个实物赠品都在同一订单上领取，一个随主商品到货，另一个后来单独送到。另送的那份是否也要随退，客服查哪项订单明细能核对应该退的赠品？",
+    "expectedClauseIds": [
+      "HARDWARE-GIFT-RETURN"
+    ],
+    "rationale": "随同一订单领取的实物赠品需和主商品一并寄回，客服按订单赠品明细核对，赠品是否另行送达不改变该条所列条件。"
+  },
+  {
+    "id": "F528",
+    "category": "answerable",
+    "question": "同一个服务地址有两条企业专线，机房工程师看过说有资源可以提高签约带宽。采购打算让客户经理只凭这个结论就去确认新速率和生效时间。按原址带宽变更条款，现有接入资源以外还有哪类条件应该先核对？",
+    "expectedClauseIds": [
+      "DEDICATED-CHANGE-BANDWIDTH"
+    ],
+    "rationale": "原址变更带宽时，客户经理除核对现有接入资源，还需核对合同变更条件。"
+  },
+  {
+    "id": "F529",
+    "category": "near_no_answer",
+    "question": "软件订阅付款成功了，要给企业开电子发票。订阅页面填的是我们在业务里用的公司简称，税号对应的却是工商全称。售后政策有没有写系统会按税号把发票抬头自动换成全称？",
+    "expectedClauseIds": [],
+    "rationale": "电子发票条款要求填写发票抬头和企业纳税人识别号，未规定两个字段不一致时系统是否自动修正。"
+  },
+  {
+    "id": "F530",
+    "category": "near_no_answer",
+    "question": "两台智能硬件是两张订单，分别满足七天无理由退货条件，原包装也各自保留。仓库想把这两个原盒一起装进同一个快递外箱，用一张寄件运单。售后政策允许不同订单这样合箱寄回吗？",
+    "expectedClauseIds": [],
+    "rationale": "七天无理由退货条款规定外包装和设备状态等资格条件，未规定两张订单能否共用外寄包装和运单。"
+  },
+  {
+    "id": "F531",
+    "category": "near_no_answer",
+    "question": "企业专线原地址升带宽已确认新速率和生效时间。网管需要决定要不要修改业务的 IP 白名单。售后政策有没有说明调带宽后原先的公网出口 IP 会保留，还是会重新分配？",
+    "expectedClauseIds": [],
+    "rationale": "原址带宽变更条款涉及新速率、资费和生效时间，未规定是否调整公网出口 IP。"
+  },
+  {
+    "id": "F532",
+    "category": "answerable",
+    "question": "给一笔已支付的软件订阅申请企业抬头的电子发票。旧报销模板让填快递收件地址，可以把它直接填在收票联系方式的位置吗？这个开票资料里，联系字段和企业身份识别字段应分别写什么？",
+    "expectedClauseIds": [
+      "CLOUD-SUBSCRIPTION-INVOICE"
+    ],
+    "rationale": "电子发票申请要提供电子邮箱，企业抬头还要提供纳税人识别号；邮寄地址不代替规定的电子邮箱字段。"
+  },
+  {
+    "id": "F533",
+    "category": "answerable",
+    "question": "这是智能硬件已经寄出去以后查维修进度的事，不是查新订单。手里有采购订单号、设备编号和寄件物流单号，维修单号暂时找不到。按售后条款用哪项可以替代维修单号，请售后确认维修中心签收了吗？",
+    "expectedClauseIds": [
+      "HARDWARE-REPAIR-TRACKING"
+    ],
+    "rationale": "智能硬件寄修后可凭维修单号或寄件物流单号查询，签收状态在售后的核对范围内。"
+  },
+  {
+    "id": "F534",
+    "category": "answerable",
+    "question": "这条企业专线已停用，路由器是运营方借用的。库房有随设备交付的电源和后来自己买的兼容电源，盘点要把对应的原附件核对清楚。按归还条款要依据哪份清单核对附件，交回之后应该留存什么？",
+    "expectedClauseIds": [
+      "DEDICATED-DEVICE-RETURN"
+    ],
+    "rationale": "租借设备按设备交接清单归还，归还前核对随设备交付的电源附件，交回后保留交回凭证。"
+  },
+  {
+    "id": "F535",
+    "category": "unrelated_no_answer",
+    "question": "仓库会把一批智能硬件借给新员工做培训。HR 想给这场内部培训请手语翻译，采购申请里要选哪个费用科目？",
+    "expectedClauseIds": [],
+    "rationale": "所问是内部培训的翻译费用科目，与智能硬件售后政策无关。"
+  },
+  {
+    "id": "F536",
+    "category": "near_no_answer",
+    "question": "两条企业专线都停用了，都是运营方租借的光猫，想同一天把设备交回。政策允许只留一张合并的交回凭证同时覆盖两条线，还是每条专线必须单独开一张？",
+    "expectedClauseIds": [],
+    "rationale": "租借设备归还条款要求保留交回凭证，未规定不同专线能否合用一张凭证或分别开具的要求。"
+  }
+]

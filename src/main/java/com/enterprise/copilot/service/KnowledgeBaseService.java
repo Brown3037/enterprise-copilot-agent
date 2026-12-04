@@ -44,6 +44,8 @@ public class KnowledgeBaseService {
     private static final Pattern RENEWAL_BILLING_DETAILS = Pattern.compile("对账|账单|扣款|入账|(?:支付|交易)流水");
     private static final String RESCHEDULING =
             "改期|改(?:约|时间)|重新(?:安排|预约|选择)|另约|改到|换(?:个)?时间|延后|推迟|调整(?:排期|预约|时间)";
+    private static final String INSTALLATION_RESCHEDULING = RESCHEDULING
+            + "|(?:新|调整后(?:的)?)(?:上门|施工)(?:时间|日期|时段|窗口)";
     private static final List<List<String>> ACTIONS = List.of(
             List.of("退款", "退货", "退掉", "退费", "退订", "REFUND"),
             List.of("换货", "换新", "更换", "EXCHANGE"),
@@ -74,8 +76,13 @@ public class KnowledgeBaseService {
     private static final List<PolicyTopic> SUPPLEMENTAL_TOPIC_ALIASES = List.of(
             new PolicyTopic(ProductFamily.HARDWARE, "首次|第一次|初次|首启", "通电|上电|开机|启动",
                     "(?:无法|不能)(?:启动|开机)|(?:通电|上电|开机|启动)(?:后)?(?:没反应|无反应|无响应|失败)|不开机|开不了机"),
+            new PolicyTopic(ProductFamily.CLOUD, "自动(?:续订|续费|扣款)",
+                    "关(?:闭|掉)|取消|停止|停用|不(?:再|想)?自动|手动续(?:订|费)"),
             new PolicyTopic(ProductFamily.CLOUD, "迁移", "预约|任务编号|时间窗口", RESCHEDULING),
-            new PolicyTopic(ProductFamily.DEDICATED, "施工|安装", "上门|进场|施工预约|施工排期", RESCHEDULING),
+            new PolicyTopic(ProductFamily.DEDICATED, "施工|安装|新装", "上门|进场|施工预约|施工排期",
+                    INSTALLATION_RESCHEDULING),
+            new PolicyTopic(ProductFamily.DEDICATED, "迁址|搬迁|迁(?:到|至|往|入)|移机|迁移(?:线路|专线)",
+                    "已开通|在用|新(?:的)?(?:地址|址|办公(?:室|点)|园区)|线路编号|(?:另一|新)(?:栋|处|个)(?:楼|园区|办公室)"),
             new PolicyTopic(ProductFamily.DEDICATED, "测速|网速|实测(?:速率|速度)|实际(?:速率|速度|带宽)|签约(?:带宽|速率|值)|跑不满",
                     "复核|核验|有线|直连|测试时间|测速结果|测试环境"));
 
