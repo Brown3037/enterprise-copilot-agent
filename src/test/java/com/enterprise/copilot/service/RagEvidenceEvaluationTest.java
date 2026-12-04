@@ -90,9 +90,17 @@ class RagEvidenceEvaluationTest {
     }
 
     @Test
-    void reportsSeventhBlindDataset() throws IOException {
-        evaluateSuite("blind_round7", "rag-evidence-blind-round7-cases.json",
+    void guardsSeventhBlindDatasetAgainstRegressions() throws IOException {
+        var report = evaluateSuite("blind_round7", "rag-evidence-blind-round7-cases.json",
                 "rag-evidence-blind-round7-eval.json", 36, 18);
+        requireQuality(report, 18, 18);
+        requireCompleteEvidence(report);
+    }
+
+    @Test
+    void reportsEighthBlindDataset() throws IOException {
+        evaluateSuite("blind_round8", "rag-evidence-blind-round8-cases.json",
+                "rag-evidence-blind-round8-eval.json", 36, 18);
     }
 
     private static void requireCompleteEvidence(Report report) {

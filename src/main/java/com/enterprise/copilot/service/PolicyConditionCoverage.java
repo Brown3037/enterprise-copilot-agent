@@ -17,6 +17,7 @@ final class PolicyConditionCoverage {
             "吗\\s*$|么\\s*$|是否|能否|可否|有没有|有无|能不能|可不可以|允不允许|会不会|还是|要不要"
                     + "|多久|多长时间|什么时候|什么(?:规定|条件|要求)|哪些(?:规定|条件|要求)|如何|怎么"
                     + "|(?:多少|几)(?:个)?(?:工作日|自然日|天|日|周|月|年|小时)"
+                    + "|(?:哪(?:一)?种|哪类|何种)(?:书面(?:证明|凭证)|联系人|收件人)|按什么(?:顺序|优先级)"
                     + "|(?:填写?|写|提交|提供)(?:什么|哪些)|哪个(?:字段|号码)");
     private static final String RENEWAL = "续费|续订|续约";
     private static final String TRAFFIC = "流量|用量";
@@ -108,6 +109,52 @@ final class PolicyConditionCoverage {
     private static final String EMAIL = "邮箱|电子邮件|邮件地址|E-?MAIL";
     private static final String EMAIL_OWNERSHIP =
             "自有域名|企业域名|公司域名|域名归属|企业自有|本企业|公司自己的|受托方|代理(?:记账|机构|人|方)|第三方|外部(?:机构|人员)|代收";
+    private static final String DOCUMENT_RESEND = "重发|补发(?:电子发票)?(?:邮件|电子附件)|重新发送|改发|再次发送";
+    private static final String DOCUMENT_CONTINUITY = "保留|沿用|不变|照旧|保持原(?:样|值)|变更|更改|重新(?:编号|生成|开具)";
+    private static final String SERIAL_MARK = "序列号|机身(?:编号|号码)|箱贴(?:编号|号码)";
+    private static final String WRITTEN_PROOF = "书面(?:证明|凭证|说明)|确认函|核实函|证明函|核对报告|(?:序列号|编号)证明";
+    private static final String ISSUE_PROOF = "出具|开具|签发|发放|开立|(?:出|开)(?:一份|哪一种|什么)|提供";
+    private static final String SEAL = "(?:加)?盖(?:电子)?(?:公)?章|(?:电子)?公章|签章";
+    private static final String AUTORENEW_STATE = "自动(?:续订|续费|续约)(?:的)?(?:状态|设置|开关)?";
+    private static final String MANUAL_PAYMENT = MANUAL_RENEWAL
+            + "|手动续(?:过|了)(?:一轮|一期|一次)?|(?:手动|手工|自行)(?:支付|付|购买)(?:下一期|下期|新一期)";
+    private static final String AUTORENEW_CHANGE =
+            "重新(?:打开|开启|启用|激活)|自动(?:打开|开启|重开)|恢复(?:开启|启用|自动续订|自动续费)"
+                    + "|保持(?:原来|原先|当前)?关闭|继续关闭|维持关闭|不会(?:变化|改变|重新开启)|仍然?关闭|状态不变";
+    private static final String FAULT_RECORDING = localPair("故障|首次(?:通电|启动)|开不(?:了)?机|无法开机", "视频|录像");
+    private static final String RECORDING_FORMAT =
+            "一镜到底|不间断(?:录像|录制|拍摄)?|连续(?:录像|录制|拍摄)|剪辑|剪接|拼接|拼合|分段(?:录像|录制|拍摄)"
+                    + "|(?:两段|多段|片段)[^。;?!，,\\r\\n]{0,8}接起来";
+    private static final String REFUND_NOTIFICATION = "(?:退款|退费)(?:处理|审核|到账|进度|结果)?(?:的)?(?:通知|提醒|邮件)";
+    private static final String NOTIFICATION_RECIPIENT =
+            "谁(?:会|能|可)?(?:接收|收到)|(?:发给|通知)(?:谁|哪类)|哪(?:个|些|类)联系人|收件人|接收人|接收对象|抄送";
+    private static final String REFUND_NOTICE_ADDRESSEE =
+            "付款(?:人|联系人)|申请人|退款申请者|账号(?:管理员|联系人)|订单(?:创建者|联系人|经办人)|财务(?:主账号|联系人|人员)"
+                    + "|项目会计|指定(?:人|联系人|收件人)|任意联系人";
+    private static final String NOTICE_DELIVERY = "抄送|接收|收到|发送(?:给|至|到)|发给|发至|送达|通知(?:给|至)|(?:仅|只)通知";
+    private static final String PART_REPLACEMENT = "补发|补件|补寄|缺件";
+    private static final String DISPATCH_PRIORITY = "优先(?:级|顺序)?|(?:时间)?先后(?:顺序|排序)?|排序|排队|顺序|(?:谁|哪台|哪个)先补";
+    private static final String DISPATCH_ORDER_BASIS =
+            "(?:按|依照|依据|根据)[^。;?!，,\\r\\n]{0,18}(?:签收|确认|登记|申请|提交|受理)[^。;?!，,\\r\\n]{0,8}"
+                    + "(?:时间|先后|顺序)";
+    private static final String EXPLICIT_DISPATCH_ORDER =
+            localPair(DISPATCH_ORDER_BASIS, DISPATCH_PRIORITY) + "|先到先得|(?:无|不(?:设|区分|按))固定(?:的)?(?:优先级|顺序)";
+    private static final String SHIPPING_DAMAGE = "运输损伤|运输受损|运输破损|到货受损|到货破损|运输损坏|运输破坏";
+    private static final String INNER_PACKING = "泡棉|缓冲(?:材料|填料|衬垫)|防震(?:材料|填料|内衬)|内衬|填充物|填料";
+    private static final String PACKING_REPLACEMENT = "更换|换掉|替换|换成|改用|代替|必须(?:原样)?保留|应保留";
+    private static final String OUTER_PACKING = "外箱|外包装|原箱|外盒";
+    private static final String OUTER_PACKING_ALONE =
+            "(?:只|仅|单独)(?:留|保留|保存)|(?:与|和)(?:内衬|泡棉|内填料)一并";
+    private static final String OUTAGE_REPORT = "报障|报修|报故障|故障报告";
+    private static final String DISCONNECTION = "断线|掉线|断网|失联|停网|网络故障|网络中断";
+    private static final String INTERMITTENT_OUTAGE =
+            localPair(DISCONNECTION, "间歇(?:性)?|反复|多次|[两二三四五几数]次|[两二三四五几数]回|每次|各次");
+    private static final String OUTAGE_START = "故障开始时间|开始时间|开始时刻|断线时间|开障时间|发生时刻|这个时刻|该时刻";
+    private static final String OCCURRENCE_SELECTION =
+            "最(?:长|短|早|晚)(?:的)?(?:一|这|那)?(?:次|回|笔)|第[一二三]次|首次|第一次|最后一次|末次|"
+                    + "逐(?:次|一)|(?:每|各)次|分别记录|(?:怎么|怎样|如何)(?:选择?|填写?|记录)";
+    private static final String CHOSEN_OUTAGE =
+            "最(?:长|短|早|晚)(?:的)?(?:一|这|那)?(?:次|回)|第[一二三]次|首次|最后一次|末次|逐次|每次|各次|分别";
 
     private static final List<ScopedRequirement> REQUIREMENTS = List.of(
             decision("换新|换货|替换设备|更换(?:全新)?设备",
@@ -200,7 +247,28 @@ final class PolicyConditionCoverage {
             rule("迁址|搬迁|移机|迁(?:到|去|入|往)|" + SURVEY, localPair(SURVEY, SURVEY_REUSE),
                     scopedClaim(SURVEY_CHANGE, statedObjectAction(SURVEY, SURVEY_REUSE))),
             rule(INVOICE, localPair(EMAIL, EMAIL_OWNERSHIP),
-                    scopedClaim(INVOICE, statedObjectAction(EMAIL, EMAIL_OWNERSHIP))));
+                    scopedClaim(INVOICE, statedObjectAction(EMAIL, EMAIL_OWNERSHIP))),
+            resendingInvoiceField("发票号(?:码)?|发票编号|票号"),
+            resendingInvoiceField("开票日期|开票时间|出票日期|出票时间"),
+            rule(SERIAL_MARK, localPair(ISSUE_PROOF, WRITTEN_PROOF),
+                    scopedClaim(SERIAL_MARK, stated(localPair(ISSUE_PROOF, WRITTEN_PROOF)))),
+            rule(inSentence(SERIAL_MARK, localPair(SEAL, WRITTEN_PROOF)), localPair(ISSUE_PROOF, WRITTEN_PROOF),
+                    scopedClaim(SERIAL_MARK, stated(localPair(ISSUE_PROOF, localPair(SEAL, WRITTEN_PROOF))))),
+            rule(MANUAL_PAYMENT, localPair(AUTORENEW_STATE, AUTORENEW_CHANGE),
+                    scopedClaim(MANUAL_PAYMENT, localPair(AUTORENEW_STATE, AUTORENEW_CHANGE))),
+            rule(FAULT_RECORDING, RECORDING_FORMAT,
+                    scopedClaim(FAULT_RECORDING, stated(RECORDING_FORMAT))),
+            rule(REFUND_NOTIFICATION, NOTIFICATION_RECIPIENT,
+                    scopedClaim(REFUND_NOTIFICATION, statedObjectAction(REFUND_NOTICE_ADDRESSEE, NOTICE_DELIVERY))),
+            rule(PART_REPLACEMENT, localPair(PART_REPLACEMENT, DISPATCH_PRIORITY) + "|"
+                            + localPair("签收时间|确认缺件(?:的)?时间|缺件确认(?:的)?时间|受理时间", DISPATCH_PRIORITY),
+                    scopedClaim(PART_REPLACEMENT, EXPLICIT_DISPATCH_ORDER)),
+            rule(INNER_PACKING, localPair(INNER_PACKING, PACKING_REPLACEMENT),
+                    scopedClaim(SHIPPING_DAMAGE, statedObjectAction(INNER_PACKING, PACKING_REPLACEMENT))),
+            rule(INNER_PACKING, localPair(OUTER_PACKING, OUTER_PACKING_ALONE + "|足够|够不够|是否够"),
+                    scopedClaim(SHIPPING_DAMAGE, statedObjectAction(OUTER_PACKING, OUTER_PACKING_ALONE))),
+            rule(inSentence(OUTAGE_REPORT, INTERMITTENT_OUTAGE), localPair(OUTAGE_START, OCCURRENCE_SELECTION),
+                    scopedClaim(localPair(OUTAGE_REPORT, INTERMITTENT_OUTAGE), localPair(OUTAGE_START, CHOSEN_OUTAGE))));
 
     private PolicyConditionCoverage() {
     }
@@ -248,6 +316,12 @@ final class PolicyConditionCoverage {
 
     private static ScopedRequirement decision(String scope, String detail) {
         return rule(scope, detail, scopedClaim(scope, stated(detail)));
+    }
+
+    private static ScopedRequirement resendingInvoiceField(String field) {
+        String detail = localPair(field, DOCUMENT_CONTINUITY);
+        return rule(inSentence(DOCUMENT_RESEND, INVOICE + "|" + field), detail,
+                scopedClaim(localPair(DOCUMENT_RESEND, INVOICE + "|" + field), detail));
     }
 
     private static ScopedRequirement objectDecision(String scope, String object, String action) {

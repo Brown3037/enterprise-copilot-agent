@@ -158,12 +158,24 @@ final class PolicyEvidenceCheck {
             "由谁|谁来|谁负责|哪一方(?:负责|处理|执行)"));
     private static final Pattern REFERENCED_DURATION = Pattern.compile(
             DURATION_REFERENCE_START + "(" + NUMBER + ")\\s*(?:个)?\\s*(" + DURATION_UNIT + ")");
+    private static final String PROPOSED_WORDING = "写(?:成|为|作)|记(?:成|为|作)|以为|理解为|当作|标(?:成|为|作)";
     private static final Pattern PROPOSED_REFUND_DEADLINE = Pattern.compile(
-            "(?:写(?:成|为|作)|记(?:成|为|作)|以为|理解为|当作|标(?:成|为|作))[^。;?!，,]{0,8}"
+            "(?:" + PROPOSED_WORDING + ")[^。;?!，,]{0,8}"
                     + DURATION + "\\s*(?:之内|以内|内)[^。;?!，,]{0,6}(?:" + REFUND_POSTING + "|" + REFUND_PAYOUT + ")");
+    private static final Pattern PROPOSED_QUOTE = Pattern.compile(
+            "(?:" + PROPOSED_WORDING + ")[\\s:：]*(?:「[^」]{1,80}」|“[^”]{1,80}”|\"[^\"]{1,80}\")");
+    private static final String ACTION_QUESTION =
+            "(?:做(?:的?是)?|执行|完成|处理|负责)(?:什么|哪[件项步个])(?:事|动作|工作|操作|步骤)?"
+                    + "|对应(?:什么|哪[件项个])(?:事|动作|操作|步骤|工作)";
+    private static final Pattern ASKS_TIMED_ACTION = Pattern.compile(near(TIME_QUESTION, ACTION_QUESTION));
     private static final String STATED_ACTION_DEADLINE = "\\s*(?:之内|以内|内)[^。;?!，,]{0,9}"
             + "(?:核实|核查|排查|处理|反馈|响应|审核|补发|到账|打款|退回|上门|修复|送达)";
     private static final String DEADLINE_OWNER = "客户经理|技术支持|客服|运维人员|售后|维修中心|服务人员|财务人员";
+    private static final Pattern TIMED_ACTION_OWNER = Pattern.compile(
+            "(" + DEADLINE_OWNER + ")\\s*(?:须|应|要|需|会)?(?:在|于)?\\s*(?=(?:" + TIME_QUESTION + "))");
+    private static final Pattern ORDERING_TIME_CRITERION = Pattern.compile(
+            "(按(?:照)?|依据|根据)\\s*(?:什么时候|什么时间|何时|哪天|哪个(?:时间|时点|日期))"
+                    + "(?=\\s*(?:的)?(?:先后|顺序|来)?\\s*(?:排序|排队|确定优先级))");
     private static final Condition SHIPPING_ADDRESS = namedDetail("收件仓库|寄回地址|收件地址|寄修地址|收货地址|仓库地址");
     private static final Condition WITHDRAWAL_DETAIL = namedDetail("撤回|撤销|中途取回|提前取回|中止维修|取消寄修");
     private static final List<Condition> CONDITIONS = List.of(
@@ -314,10 +326,12 @@ final class PolicyEvidenceCheck {
         var conditions = new ArrayList<>(PolicyConditionCoverage.requested(part, precedingPart));
         boolean invoiceContactAlternative = PolicyConditionCoverage.invoiceContactAlternative(part, precedingPart);
         boolean refundTicketWithdrawal = PolicyConditionCoverage.asksRefundTicketWithdrawal(part);
+        // Asking which timestamp determines queue order does not request a turnaround time.
+        String legacyPart = ORDERING_TIME_CRITERION.matcher(part).replaceAll("$1哪项条件");
         CONDITIONS.stream().filter(condition -> condition != SHIPPING_ADDRESS || !invoiceContactAlternative)
                 .filter(condition -> condition != WITHDRAWAL_DETAIL || !refundTicketWithdrawal)
-                .filter(condition -> condition.request().matcher(part).find()).forEach(conditions::add);
-        if (!ASKS_WHAT_DURATION_MEANS.matcher(part).find()) {
+                .filter(condition -> condition.request().matcher(legacyPart).find()).forEach(conditions::add);
+        if (!isActionDeadlineQuestion(part)) {
             return conditions.isEmpty() ? PolicyQuestionCoverage.requested(part) : conditions;
         }
         var reference = REFERENCED_DURATION.matcher(part);
@@ -326,21 +340,30 @@ final class PolicyEvidenceCheck {
                 + "\\s*(?:个)?\\s*" + Pattern.quote(reference.group(2))
                 : DURATION;
         String evidence = duration + STATED_ACTION_DEADLINE;
-        if (ASKS_WHO_OWNS_DEADLINE.matcher(part).find()) {
+        var owner = TIMED_ACTION_OWNER.matcher(part);
+        if (ASKS_TIMED_ACTION.matcher(part).find() && owner.find()) {
+            conditions.add(new Condition(ASKS_TIMED_ACTION,
+                    Pattern.compile(near(Pattern.quote(owner.group(1)), evidence, NAMED_DETAIL_GAP))));
+        } else if (ASKS_WHO_OWNS_DEADLINE.matcher(part).find()) {
             conditions.add(new Condition(ASKS_WHO_OWNS_DEADLINE, Pattern.compile(near(DEADLINE_OWNER, evidence, NAMED_DETAIL_GAP))));
         } else {
-            conditions.add(new Condition(ASKS_WHAT_DURATION_MEANS, Pattern.compile(evidence)));
+            conditions.add(new Condition(ASKS_TIMED_ACTION.matcher(part).find() ? ASKS_TIMED_ACTION : ASKS_WHAT_DURATION_MEANS,
+                    Pattern.compile(evidence)));
         }
         return conditions;
     }
 
     private static String requestedPart(String[] parts, int index) {
         String part = parts[index];
-        // If the next sentence asks what the deadline refers to, a proposed interpretation is context.
-        if (index + 1 < parts.length && ASKS_WHAT_DURATION_MEANS.matcher(parts[index + 1]).find()) {
-            return PROPOSED_REFUND_DEADLINE.matcher(part).replaceAll("");
+        // Proposed wording is context when the customer asks what the policy actually promises.
+        if (isActionDeadlineQuestion(part) || (index + 1 < parts.length && isActionDeadlineQuestion(parts[index + 1]))) {
+            return PROPOSED_REFUND_DEADLINE.matcher(PROPOSED_QUOTE.matcher(part).replaceAll("")).replaceAll("");
         }
         return part;
+    }
+
+    private static boolean isActionDeadlineQuestion(String part) {
+        return ASKS_WHAT_DURATION_MEANS.matcher(part).find() || ASKS_TIMED_ACTION.matcher(part).find();
     }
 
     static List<PolicyHit> supportedEvidence(List<List<Condition>> requirements, List<PolicyHit> candidates) {
