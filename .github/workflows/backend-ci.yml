@@ -37,6 +37,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+          cache-dependency-path: '**/pom.xml'
       - name: Run unit and integration tests
         run: mvn -B -Dcopilot.integration.python=python verify
       - name: Publish business policy evaluation summary
@@ -46,3 +47,7 @@ jobs:
           if [[ -f target/business-policy-eval.md ]]; then
             cat target/business-policy-eval.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Verify the Oracle audit reporter and ZooKeeper handoff
+        run: mvn -B -f audit-report-service/pom.xml verify
+      - name: Validate the audit stack Compose configuration
+        run: docker compose -f docker-compose.yml -f docker-compose.audit.yml config --quiet

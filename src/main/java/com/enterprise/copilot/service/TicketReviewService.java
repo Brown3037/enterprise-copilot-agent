@@ -2,11 +2,14 @@ package com.enterprise.copilot.service;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.enterprise.copilot.audit.TicketAuditEvent;
+import com.enterprise.copilot.audit.TicketAuditOutbox;
 import com.enterprise.copilot.entity.ServiceTicket;
 import com.enterprise.copilot.mapper.ServiceTicketMapper;
 import com.enterprise.copilot.notification.TicketNotificationOutbox;
 import com.enterprise.copilot.notification.TicketReviewedEvent;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ public class TicketReviewService {
     private final ServiceTicketMapper tickets;
     private final JdbcTemplate jdbc;
     private final TicketNotificationOutbox outbox;
+    private final ObjectProvider<TicketAuditOutbox> auditOutbox;
 
     public List<PendingTicket> listPending(int limit) {
         return tickets.selectPage(Page.of(1, limit, false), Wrappers.<ServiceTicket>lambdaQuery()
@@ -62,8 +66,11 @@ public class TicketReviewService {
                 INSERT INTO ticket_review (ticket_no, reviewer_id, decision, reason, reviewed_at)
                 VALUES (?, ?, ?, ?, ?)
                 """, ticket.getTicketNo(), reviewerId, status, reviewReason, reviewedAt);
-        outbox.enqueue(new TicketReviewedEvent(UUID.randomUUID().toString(), ticket.getTicketNo(),
+        String eventId = UUID.randomUUID().toString();
+        outbox.enqueue(new TicketReviewedEvent(eventId, ticket.getTicketNo(),
                 ticket.getUserId(), status, reviewReason));
+        auditOutbox.ifAvailable(audit -> audit.enqueue(TicketAuditEvent.reviewed(eventId, ticket.getTicketNo(),
+                ticket.getTicketType(), status, ticket.getCreateTime(), reviewedAt)));
         return new ReviewReceipt(ticket.getTicketNo(), status, reviewerId, reviewReason, reviewedAt);
     }
 

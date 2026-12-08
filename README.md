@@ -193,6 +193,49 @@ $ticketRequest = @{
 Invoke-RestMethod @ticketRequest
 ```
 
+## 工单审计与运营日报
+
+审核提交时，MySQL 在同一事务写入工单状态、审核记录、RabbitMQ 通知 Outbox 和 Kafka 审计 Outbox。Kafka 事件包括工单号、类型、审核结论、审核时间与耗时。两个 Outbox 分别维护投递状态和重试。
+
+| 组件 | 职责 |
+| --- | --- |
+| Nginx | 提供工作台和 API 的入口。为 `/api/chat/stream` 关闭代理响应缓冲。 |
+| Kafka | 通过 KRaft 运行，保存 `copilot.ticket.reviewed.v1` 审计事件。以工单号为消息键。 |
+| Hibernate 与 Oracle | 报表服务消费事件并写入 Oracle，提交数据库事务后再确认 Kafka 消费进度。事件 ID 唯一，重放时保持统计一致。格式无效或 ID 冲突的事件进入 `.DLT`，数据库暂时不可用时继续重试。 |
+| ZooKeeper | 通过 Curator 在报表实例之间选主。主实例定时汇总上海时区的上一自然日，Oracle 按报表日期维护唯一快照。 |
+
+使用审计 Compose 配置启动两个报表实例。按项目原有方式设置 `COPILOT_SUPPORT_PASSWORD`，如需用内部建单接口联调，再为 Java 和调用端设置同一个 `COPILOT_LANGGRAPH_TOKEN`。
+
+```powershell
+docker compose -f docker-compose.yml -f docker-compose.audit.yml up -d --build --scale audit-report=2 --wait
+```
+
+从 `http://127.0.0.1:8080` 以客服账号 `S1001` 登录并审核工单。沿用 API 示例的客服会话查询对应日期。结果包括审核总数、累计和平均审核耗时，以及按工单类型和审核结论分组的数据。即使晚到事件在快照生成后才写入，查询也会从已落库事件统计。
+
+```powershell
+$date = (Get-Date).ToString('yyyy-MM-dd')
+Invoke-RestMethod "$base/api/admin/audit/reports/daily?date=$date" -WebSession $copilotSession
+```
+
+原有 Compose 文件可独立启动基础业务。审计配置把 Nginx 发布到宿主机回环地址，Kafka、Oracle、ZooKeeper 和报表服务通过容器网络通信。Oracle 的本地演示密码可用 `AUDIT_ORACLE_ADMIN_PASSWORD` 和 `AUDIT_ORACLE_PASSWORD` 配置，已有数据卷的密码由 Oracle 管理。
+
+后端集成测试验证审核事务与 Kafka 投递。报表模块的测试使用真实 Kafka 和 Oracle 验证重放及去重，并验证 ZooKeeper 选主和接管。
+
+完整 Compose 联调通过 Nginx 审核一张测试工单，Oracle 对应日期的审核计数从 1 增至 2。使用固定间隔的模型响应验证 SSE，首段和末段在客户端相隔约 1.3 秒送达。关闭 ZooKeeper 选出的报表主实例后，备用实例接管，Oracle 中对应日期仍只有一份日报快照。
+
+```powershell
+mvn -B verify
+mvn -B -f audit-report-service/pom.xml verify
+```
+
+如果构建容器访问 Maven Central 超时，可先通过上面的 Maven 命令在宿主机打包，再把两个 `target` 目录分别用作 BuildKit 构建阶段。镜像仍使用仓库中的运行时配置。
+
+```powershell
+docker buildx build --load --build-context build=target -t copilot-audit-app .
+docker buildx build --load --build-context build=audit-report-service/target -t copilot-audit-audit-report audit-report-service
+docker compose -p copilot-audit -f docker-compose.yml -f docker-compose.audit.yml up -d --no-build --scale audit-report=2 --wait
+```
+
 ## Java 与 Python 工作流联调
 
 `POST /api/chat/langgraph` 接收和普通聊天相同的请求体。Java 将售后政策转发给 Python，Python 的 LangGraph 执行 `fetch_orders → analyze_policy`，再沿条件边进入事务建单、人工核对或咨询答复，返回 `route_taken`、`node_trace`、`final_reply` 和可选的 `human_review`。审计记录包含 `LangGraph:AUTO_TICKET`、`LangGraph:HUMAN_ESCALATION` 或 `LangGraph:INFO_ONLY`。

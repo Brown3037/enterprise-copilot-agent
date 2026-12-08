@@ -1,0 +1,123 @@
+services:
+  app:
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+    environment:
+      COPILOT_AUDIT_KAFKA_ENABLED: "true"
+      COPILOT_AUDIT_KAFKA_TOPIC: ${AUDIT_KAFKA_TOPIC:-copilot.ticket.reviewed.v1}
+      COPILOT_AUDIT_REPORT_BASE_URL: http://audit-report:8081
+      COPILOT_LANGGRAPH_TOKEN: ${COPILOT_LANGGRAPH_TOKEN:-}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    ports: !reset []
+
+  nginx:
+    image: nginx:1.30.8-alpine
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:80"
+    volumes:
+      - ./deployment/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/api/health/check"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  kafka:
+    image: apache/kafka:4.3.2
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+    volumes:
+      - audit_kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      retries: 15
+      start_period: 20s
+
+  kafka-init:
+    image: apache/kafka:4.3.2
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      AUDIT_TOPIC: ${AUDIT_KAFKA_TOPIC:-copilot.ticket.reviewed.v1}
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - >-
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+        --create --if-not-exists --topic "$$AUDIT_TOPIC" --partitions 3 --replication-factor 1 &&
+        exec /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+        --create --if-not-exists --topic "$$AUDIT_TOPIC.DLT" --partitions 3 --replication-factor 1
+
+  oracle:
+    image: gvenzl/oracle-free:23.26.4-slim-faststart
+    environment:
+      ORACLE_PASSWORD: ${AUDIT_ORACLE_ADMIN_PASSWORD:-AuditLocalRoot42}
+      APP_USER: copilot_audit
+      APP_USER_PASSWORD: ${AUDIT_ORACLE_PASSWORD:-AuditLocalUser42}
+    volumes:
+      - audit_oracle_data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 40s
+
+  zookeeper:
+    image: zookeeper:3.9.7
+    environment:
+      ZOO_4LW_COMMANDS_WHITELIST: srvr
+      JVMFLAGS: "-Xms64m -Xmx256m"
+    volumes:
+      - audit_zk_data:/data
+      - audit_zk_log:/datalog
+    healthcheck:
+      test: ["CMD", "zkServer.sh", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  audit-report:
+    build: ./audit-report-service
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      oracle:
+        condition: service_healthy
+      zookeeper:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:oracle:thin:@//oracle:1521/FREEPDB1
+      SPRING_DATASOURCE_USERNAME: copilot_audit
+      SPRING_DATASOURCE_PASSWORD: ${AUDIT_ORACLE_PASSWORD:-AuditLocalUser42}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      COPILOT_AUDIT_KAFKA_TOPIC: ${AUDIT_KAFKA_TOPIC:-copilot.ticket.reviewed.v1}
+      COPILOT_AUDIT_SCHEDULER_ENABLED: "true"
+      COPILOT_AUDIT_SCHEDULER_ZOOKEEPER_CONNECT: zookeeper:2181
+
+volumes:
+  audit_kafka_data:
+  audit_oracle_data:
+  audit_zk_data:
+  audit_zk_log:

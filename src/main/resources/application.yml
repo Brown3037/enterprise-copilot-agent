@@ -22,6 +22,7 @@ spring:
       mode: always
       schema-locations:
         - classpath:db/ticket-review.sql
+        - classpath:db/ticket-audit.sql
         - classpath:db/customer-profile.sql
         - classpath:db/chat-feedback.sql
 
@@ -52,6 +53,18 @@ spring:
           initial-interval: 200ms
           multiplier: 2
           max-interval: 1s
+
+  kafka:
+    bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+    producer:
+      acks: all
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        "[enable.idempotence]": true
+        "[max.block.ms]": 3000
+        "[request.timeout.ms]": 3000
+        "[delivery.timeout.ms]": 6000
 
   ai:
     openai:
@@ -98,6 +111,10 @@ management:
         "copilot.chat.sse.first.payload": true
 
 copilot:
+  audit:
+    kafka:
+      enabled: ${COPILOT_AUDIT_KAFKA_ENABLED:false}
+      topic: ${COPILOT_AUDIT_KAFKA_TOPIC:copilot.ticket.reviewed.v1}
   security:
     customer-1001-password: ${COPILOT_CUSTOMER_1001_PASSWORD:}
     customer-1002-password: ${COPILOT_CUSTOMER_1002_PASSWORD:}

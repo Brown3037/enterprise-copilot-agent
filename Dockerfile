@@ -3,14 +3,15 @@ WORKDIR /workspace
 COPY pom.xml ./
 RUN mvn -B -ntp dependency:go-offline
 COPY src ./src
-RUN mvn -B -ntp package
+COPY evals ./evals
+RUN mvn -B -ntp package && mv target/enterprise-copilot-agent-*.jar /
 
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 RUN addgroup -S copilot && adduser -S -G copilot copilot \
     && mkdir -p /app/knowledge-cache \
     && chown -R copilot:copilot /app/knowledge-cache
-COPY --from=build /workspace/target/enterprise-copilot-agent-*.jar /app/app.jar
+COPY --from=build /enterprise-copilot-agent-*.jar /app/app.jar
 ENV SERVER_ADDRESS=0.0.0.0 \
     KNOWLEDGE_CACHE_DIRECTORY=/app/knowledge-cache
 USER copilot

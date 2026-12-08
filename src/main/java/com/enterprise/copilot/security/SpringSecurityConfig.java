@@ -69,6 +69,7 @@ public class SpringSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/actuator/metrics", "/actuator/metrics/**",
                                 "/actuator/prometheus").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.GET, "/api/metrics/summary").hasRole(SUPPORT)
+                        .requestMatchers(HttpMethod.GET, "/api/admin/audit/reports/daily").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.POST, "/api/knowledge/reload").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.GET, "/api/tickets/pending").hasRole(SUPPORT)
                         .requestMatchers(HttpMethod.POST, "/api/tickets/{ticketNo}/review").hasRole(SUPPORT)
